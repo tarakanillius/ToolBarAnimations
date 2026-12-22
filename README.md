@@ -66,28 +66,7 @@ The obvious way to animate at 120 fps is to wake up 120 times a second. The firs
 
 This one works like a film projector. **The app wakes 15 times a second, the GPU paints the next handful of frames, and the app goes back to sleep.** The window server then plays those frames at full speed on its own.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant E as Engine
-    participant P as ScenePlayer
-    participant S as Scene
-    participant G as GPU
-    participant W as Window server
-    loop 15 times a second (30 with sound)
-        E->>P: update(until the next wake-up)
-        loop for each of about 8 frames
-            P->>S: step(1/120 s)
-            Note right of S: Move things.<br>A few microseconds.
-            P->>S: draw(in: frame)
-            S->>G: shapes, sprites, shaders
-        end
-        P->>W: queue the frames as one clip
-        Note over E,S: asleep
-        G-->>W: pictures in shared memory
-        W->>W: show one every 8.3 ms
-    end
-```
+<p align="center"><img src="docs/images/diagram-frames.webp" alt="The app wakes 15 times a second, prepares about eight frames and sleeps while the window server plays them"></p>
 
 Three things make this cheap on Apple silicon:
 
@@ -110,102 +89,13 @@ Two honest footnotes. An open panel plays every visible card and needs about 9%.
 
 ## Inside
 
-```mermaid
-flowchart LR
-    subgraph App
-        Stage[MenuBarStage<br>one window per screen]
-        Item[StatusItemController]
-    end
-    subgraph UI
-        Panel[Gallery and<br>customization]
-    end
-    Store[(SettingsStore)]
-    Engine
-    Catalog[[Catalog<br>16 animations]]
-    Audio[SystemAudioTap<br>SignalAnalyzer]
-    Player[ScenePlayer]
-    GPU[GPU and Frame]
-
-    Item --> Panel --> Store
-    Store --> Engine
-    Catalog --> Panel
-    Audio --> Engine
-    Engine --> Player --> GPU
-    Stage --> Player
-    Catalog --> Player
-```
-
 Every animation is one class behind one protocol. It describes its own themes and controls, and the panel builds the customization page from that. No animation has any interface code.
 
-```mermaid
-classDiagram
-    class ToolbarScene {
-        <<protocol>>
-        +info: SceneInfo
-        +themes: Theme[]
-        +controls: ControlGroup[]
-        +init(settings, layout)
-        +step(dt, input)
-        +draw(frame)
-        +apply(settings) Bool
-        +isAtRest: Bool
-    }
-    class SceneSettings {
-        <<protocol>>
-        Codable, Equatable
-    }
-    class SceneKind {
-        hides the settings type
-        +make(settings, layout)
-    }
-    class ScenePlayer {
-        +layer: CALayer
-        +configure(kind, settings)
-        +update(batch, now, horizon)
-    }
-    class Frame {
-        +shader()
-        +shapes()
-        +sprites()
-        +instances()
-    }
-    class Engine {
-        +isPlaying: Bool
-        +settingsChanged()
-        +wake()
-    }
-    ToolbarScene <|.. GardenScene
-    ToolbarScene <|.. OceanScene
-    ToolbarScene <|.. CatScene
-    ToolbarScene --> SceneSettings
-    ToolbarScene ..> Frame : draws in
-    SceneKind o-- ToolbarScene
-    ScenePlayer --> SceneKind
-    ScenePlayer *-- ToolbarScene : runs one
-    Engine o-- ScenePlayer : feeds
-```
+<p align="center"><img src="docs/images/diagram-classes.webp" alt="Every animation implements the ToolbarScene protocol"></p>
 
 ### The secret life of the cat
 
 The cat is a small state machine with a skeleton. Its body has no pictures: every pixel sends a ray at nearly thirty soft limbs and a sculpted head, then grows fur where it lands. That is why it can turn, stretch and curl up without a single hand-drawn frame.
-
-```mermaid
-stateDiagram-v2
-    [*] --> Strolling
-    Strolling --> Sitting
-    Sitting --> Grooming
-    Sitting --> Loafing
-    Loafing --> Sleeping
-    Sleeping --> Stretching
-    Stretching --> Strolling
-    Grooming --> Strolling
-    Strolling --> Stalking : pointer or toy nearby
-    Stalking --> Leaping : close enough
-    Leaping --> Batting : got it
-    Batting --> Sitting
-```
-
-*The usual day. As with any cat, exceptions apply.*
 
 ## Find your way around
 
@@ -220,7 +110,7 @@ ToolBarAnimations/
 └── Animations/     one folder per animation, code next to its shaders
 ToolBarAnimationsTests/   rendering, scenes, settings, audio
 Tools/                    previews, timing and the pictures on this page
-docs/                     guide and images
+docs/                     guide, images and diagram sources
 ```
 
 ## Add your own

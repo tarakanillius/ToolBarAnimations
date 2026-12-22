@@ -1,0 +1,28 @@
+classDiagram
+    direction LR
+    class Engine {
+        settingsChanged()
+        wake()
+    }
+    class ScenePlayer {
+        configure(kind, settings)
+        update(batch, now, horizon)
+    }
+    class ToolbarScene {
+        <<protocol>>
+        info, themes, controls
+        step(dt, input)
+        draw(frame)
+    }
+    class Frame {
+        shader()
+        shapes()
+        sprites()
+        instances()
+    }
+    Engine o-- ScenePlayer : feeds
+    ScenePlayer *-- ToolbarScene : runs one
+    ToolbarScene ..> Frame : draws in
+    ToolbarScene <|.. GardenScene
+    ToolbarScene <|.. CatScene
+    ToolbarScene <|.. OceanScene

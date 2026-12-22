@@ -1,0 +1,20 @@
+sequenceDiagram
+    autonumber
+    participant E as Engine
+    participant P as ScenePlayer
+    participant S as Scene
+    participant G as GPU
+    participant W as Window server
+    loop 15 times a second (30 with sound)
+        E->>P: update(until the next wake-up)
+        loop for each of about 8 frames
+            P->>S: step(1/120 s)
+            Note right of S: Move things.<br>A few microseconds.
+            P->>S: draw(in: frame)
+            S->>G: shapes, sprites, shaders
+        end
+        P->>W: queue the frames as one clip
+        Note over E,S: asleep
+        G-->>W: pictures in shared memory
+        W->>W: show one every 8.3 ms
+    end
