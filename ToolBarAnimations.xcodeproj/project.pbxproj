@@ -1,0 +1,410 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+		E65C768B906845C3B6073C7A /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		380AA039C00B4B09B9136C5B /* ToolBarAnimations.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ToolBarAnimations.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6B0D66F840834350937A153C /* ToolBarAnimationsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ToolBarAnimationsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A8472349A0D14E78B0135EF9 /* ToolBarAnimations */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A8472349A0D14E78B0135EFA /* Exceptions */,
+			);
+			path = ToolBarAnimations;
+			sourceTree = "<group>";
+		};
+		A8472349A0D14E78B0135EFA /* Exceptions */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = C6434A5E891E47469F57883C /* ToolBarAnimations */;
+		};
+		D594CC89481F4F18A1E35B43 /* ToolBarAnimationsTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ToolBarAnimationsTests;
+			sourceTree = "<group>";
+		};
+		C5B81431D34540C3A07ED8BF /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				380AA039C00B4B09B9136C5B /* ToolBarAnimations.app */,
+				6B0D66F840834350937A153C /* ToolBarAnimationsTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		2E8BF7E20A9343D581AE3E97 = {
+			isa = PBXGroup;
+			children = (
+				A8472349A0D14E78B0135EF9 /* ToolBarAnimations */,
+				D594CC89481F4F18A1E35B43 /* ToolBarAnimationsTests */,
+				E65C768B906845C3B6073C7A /* README.md */,
+				C5B81431D34540C3A07ED8BF /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		0961D6D25F984DE893E7B8F8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BA3901258B934DCEAD5E8238 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FC15B047DF114298B9D830E6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0E1271E474FF433E8CE963E6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		440ED98C47184D9897D870F0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EC86CD4605C14D18B88F0E08 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CF0940503B1E4781B6E6005B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F563D5A6B0654299BA17988A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C6434A5E891E47469F57883C;
+			remoteInfo = ToolBarAnimations;
+		};
+		F1120E14CC884592B7B8AB92 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C6434A5E891E47469F57883C /* ToolBarAnimations */;
+			targetProxy = CF0940503B1E4781B6E6005B /* PBXContainerItemProxy */;
+		};
+		C6434A5E891E47469F57883C /* ToolBarAnimations */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C14BC969A5A343B08562F33A /* Build configuration list for PBXNativeTarget "ToolBarAnimations" */;
+			buildPhases = (
+				0961D6D25F984DE893E7B8F8 /* Sources */,
+				FC15B047DF114298B9D830E6 /* Frameworks */,
+				440ED98C47184D9897D870F0 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A8472349A0D14E78B0135EF9 /* ToolBarAnimations */,
+			);
+			name = ToolBarAnimations;
+			productName = ToolBarAnimations;
+			productReference = 380AA039C00B4B09B9136C5B /* ToolBarAnimations.app */;
+			productType = "com.apple.product-type.application";
+		};
+		04015EEF464D47E7AE2AA1A6 /* ToolBarAnimationsTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 37245DB4FF304BB8808046CD /* Build configuration list for PBXNativeTarget "ToolBarAnimationsTests" */;
+			buildPhases = (
+				BA3901258B934DCEAD5E8238 /* Sources */,
+				0E1271E474FF433E8CE963E6 /* Frameworks */,
+				EC86CD4605C14D18B88F0E08 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F1120E14CC884592B7B8AB92 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				D594CC89481F4F18A1E35B43 /* ToolBarAnimationsTests */,
+			);
+			name = ToolBarAnimationsTests;
+			productName = ToolBarAnimationsTests;
+			productReference = 6B0D66F840834350937A153C /* ToolBarAnimationsTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		F563D5A6B0654299BA17988A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					C6434A5E891E47469F57883C = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					04015EEF464D47E7AE2AA1A6 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = C6434A5E891E47469F57883C;
+					};
+				};
+			};
+			buildConfigurationList = AE1532BFB2534E118B858B6D /* Build configuration list for PBXProject "ToolBarAnimations" */;
+			preferredProjectObjectVersion = 77;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 2E8BF7E20A9343D581AE3E97;
+			productRefGroup = C5B81431D34540C3A07ED8BF /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C6434A5E891E47469F57883C /* ToolBarAnimations */,
+				04015EEF464D47E7AE2AA1A6 /* ToolBarAnimationsTests */,
+			);
+		};
+		9C8ABDF139CB47D1B9EF5062 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.4;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		4AE95C84B1ED4A3A9860B38F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.4;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = NO;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		BE326CC554C14C5891553707 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ToolBarAnimations/ToolBarAnimations.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ToolBarAnimations/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.4;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tarakanillius.ToolBarAnimations;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		952FDA437A29470689DA97AD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ToolBarAnimations/ToolBarAnimations.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ToolBarAnimations/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.4;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tarakanillius.ToolBarAnimations;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		019B5DE315B24936A872EE05 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.4;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tarakanillius.ToolBarAnimationsTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 6.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ToolBarAnimations.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ToolBarAnimations";
+			};
+			name = Debug;
+		};
+		82FDBB8E4DBA44DBB5150E8E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.4;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tarakanillius.ToolBarAnimationsTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 6.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ToolBarAnimations.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ToolBarAnimations";
+			};
+			name = Release;
+		};
+		AE1532BFB2534E118B858B6D /* Build configuration list for PBXProject "ToolBarAnimations" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9C8ABDF139CB47D1B9EF5062 /* Debug */,
+				4AE95C84B1ED4A3A9860B38F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C14BC969A5A343B08562F33A /* Build configuration list for PBXNativeTarget "ToolBarAnimations" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BE326CC554C14C5891553707 /* Debug */,
+				952FDA437A29470689DA97AD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		37245DB4FF304BB8808046CD /* Build configuration list for PBXNativeTarget "ToolBarAnimationsTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				019B5DE315B24936A872EE05 /* Debug */,
+				82FDBB8E4DBA44DBB5150E8E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+
+	};
+	rootObject = F563D5A6B0654299BA17988A /* Project object */;
+}
