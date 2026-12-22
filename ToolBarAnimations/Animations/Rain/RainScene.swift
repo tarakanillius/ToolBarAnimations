@@ -4,17 +4,16 @@ import simd
 
 /// Rain over a place at the edge of the light, or running down a window in front of it.
 /// Falling drops and splashes live entirely on the GPU; this class handles what has a will of
-/// its own: lightning, people, cars, the umbrella and the water on the glass.
+/// its own: lightning, people, cars and the water on the glass.
 final class RainScene: ToolbarScene {
     typealias Settings = RainSettings
 
     static let info = SceneInfo(id: "rain", title: "Rain", symbol: "cloud.rain",
-                                summary: "Rain on shining streets, in the jungle or on your window. The pointer opens an umbrella, or wipes the glass.", opacity: 0.96)
+                                summary: "Rain on shining streets, in the jungle or on your window. On the window, your pointer wipes the glass.", opacity: 0.96)
 
     /// Must match RainUniforms in Rain.h.
     private struct Uniforms {
         var skyTop: SIMD4<Float>, skyLow: SIMD4<Float>, light: SIMD4<Float>, rain: SIMD4<Float>, ground: SIMD4<Float>
-        var shelter: SIMD4<Float>
         var flash: SIMD2<Float>, sun: SIMD2<Float>
         var clock: Float, fall: Float
         var horizon: Float
@@ -74,7 +73,6 @@ final class RainScene: ToolbarScene {
     private var bolts: [Bolt] = []
     private var flash = SIMD2<Float>.zero
     private var nextBolt: Float = 2.93
-    private var shelter = SIMD2<Float>.zero, shelterOpen: Float = 0
 
     private var unit: Float { layout.height / 78 }
     private var horizon: Float { layout.height * Float(RainArt.horizon) }
@@ -102,8 +100,6 @@ final class RainScene: ToolbarScene {
         for path in light { old[keyPath: path] = 0; new[keyPath: path] = 0 }
         if settings.view != .window {
             for path in motion { old[keyPath: path] = 0; new[keyPath: path] = 0 }
-            old.shelter = false
-            new.shelter = false
         }
         guard old == new else { return false }
         self.settings = settings
@@ -145,13 +141,6 @@ final class RainScene: ToolbarScene {
         }
         storm(dt)
         if let glass { return glass.step(dt, input.pointer) }
-        if let pointer = input.pointer, settings.shelter {
-            // The umbrella swings a little behind the pointer.
-            shelter = shelterOpen < 0.02 ? pointer : shelter + (pointer - shelter) * min(1, dt * 14)
-            shelterOpen += (1 - shelterOpen) * min(1, dt * 7)
-        } else {
-            shelterOpen *= 1 - min(1, dt * 6)
-        }
     }
 
     // MARK: Lightning
@@ -224,13 +213,12 @@ final class RainScene: ToolbarScene {
 
     func draw(in frame: Frame) {
         if let glass { return drawWindow(glass, in: frame) }
-        let hasScene = settings.view == .outside, u = unit
-        let half = 32 * u * shelterOpen
+        let hasScene = settings.view == .outside
         // Without a background the drops have to stand out from a light menu bar too.
         let rainColor = hasScene || layout.isDark ? settings.rain.simd : settings.rain.mixed(with: RGBA(0.05, 0.15, 0.35), 0.7).simd
         let uniforms = Uniforms(
             skyTop: settings.skyTop.simd, skyLow: settings.skyLow.simd, light: settings.light.simd, rain: rainColor, ground: settings.ground.simd,
-            shelter: SIMD4(shelter.x, shelter.y, half, shelterOpen > 0.05 ? 1 : 0), flash: flash,
+            flash: flash,
             sun: settings.sun ? SIMD2(layout.width * 0.38, layout.height * 0.4) : SIMD2(-1e5, 0), clock: clock, fall: fall, horizon: horizon,
             wind: Float(settings.wind), streak: Float(settings.size), brightness: hasScene ? 1 : 1.7, mist: Float(settings.mist), wet: Float(settings.wet), clouds: Float(settings.clouds),
             hasScene: hasScene ? 1 : 0, splash: Float(settings.splashes)
@@ -247,7 +235,6 @@ final class RainScene: ToolbarScene {
         frame.encoder.setVertexTexture(art.picture.texture, index: 0)
         frame.instances(vertex: "rainStreakVertex", fragment: "rainStreakFragment", drops, count: dropCount, vertexCount: 4, uniforms)
         if settings.splashes > 0 { frame.instances(vertex: "rainSplashVertex", fragment: "rainSplashFragment", drops, count: splashCount, vertexCount: 4, uniforms) }
-        drawUmbrella(in: frame)
     }
 
     private func drawStreet(in frame: Frame) {
@@ -300,27 +287,6 @@ final class RainScene: ToolbarScene {
         shapes.append(.glow(front.x, front.y, 3.4 * u, SIMD4(1, 0.97, 0.88, 0) * 1.5))
         shapes.append(.glow(rear.x, rear.y, 8 * u, SIMD4(1, 0.1, 0.05, 0) * 0.45))
         shapes.append(.glow(rear.x, rear.y, 2.4 * u, SIMD4(1, 0.25, 0.15, 0) * 1.4))
-    }
-
-    private func drawUmbrella(in frame: Frame) {
-        guard shelterOpen > 0.03 else { return }
-        let u = unit, half = art.umbrella.halfSize / Float(RainArt.scale) * u * SIMD2(0.35 + 0.6 * shelterOpen, 0.95)
-        let tilt = Float(settings.wind) * -0.22 + 0.03 * sin(clock * 1.3)
-        frame.sprites(art.umbrella, [Sprite(center: shelter + SIMD2(0, 13 * u), halfSize: half, alpha: min(1, shelterOpen * 1.4), rotation: tilt)])
-        // Rain bursts on the cloth and runs off its edge.
-        let light = settings.rain.simd(alpha: 0.7 * shelterOpen)
-        var shapes: [Shape] = []
-        for i in 0..<16 {
-            let turn = fall * (1.7 + 0.1 * Float(i % 5)) + Float(i) * 0.37, t = turn - turn.rounded(.down), spot = (turn.rounded(.down) * 0.618 + Float(i) * 0.383).truncatingRemainder(dividingBy: 1) * 2 - 1
-            if i < 11 {
-                let x = spot * 30, y = -9 + 19 * pow(abs(spot), 2.2)
-                for side: Float in [-1, 1] { shapes.append(.disc(shelter.x + (x + side * t * 5) * u, shelter.y + (y - 8 * t * (1 - t) * 2) * u, 0.7 * u, light * (1 - t))) }
-            } else {
-                let x = [-32, -21, 21, 32, -10][i - 11] as Float, y = 12 + 46 * t * t
-                shapes.append(.line(shelter + SIMD2(x, y) * u, shelter + SIMD2(x, y + 1 + 4 * t) * u, width: 1.1 * u, light * 0.8))
-            }
-        }
-        frame.shapes(shapes)
     }
 
     private func drawWindow(_ glass: RainGlass, in frame: Frame) {

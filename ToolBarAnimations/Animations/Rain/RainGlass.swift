@@ -44,7 +44,7 @@ final class RainGlass {
         unit = layout.height / 78
         size = Float(settings.size) * unit
         speed = Float(settings.speed)
-        isWiping = settings.shelter
+        isWiping = settings.wipes
         cell = max(3, 7 * unit)
         columns = Int(layout.width / cell) + 2
         rows = Int(layout.height / cell) + 3

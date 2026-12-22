@@ -112,8 +112,7 @@ vertex RainStreakOut rainStreakVertex(uint id [[vertex_id]], uint instance [[ins
     float2 local = float2(id & 1, id >> 1);
     RainStreakOut out;
     out.local = local * 2 - 1;
-    bool sheltered = u.shelter.w > 0 && abs(fall.at.x - u.shelter.x) < u.shelter.z && fall.at.y > u.shelter.y - 0.3 * u.shelter.z;
-    if (fall.age > 0 || sheltered || (fall.at.x > info.notch.x + 8 && fall.at.x < info.notch.y - 8)) {
+    if (fall.age > 0 || (fall.at.x > info.notch.x + 8 && fall.at.x < info.notch.y - 8)) {
         out.position = float4(2, 2, 0, 1);
         out.color = 0;
         return out;
@@ -148,8 +147,7 @@ vertex RainSplashOut rainSplashVertex(uint id [[vertex_id]], uint instance [[ins
     RainSplashOut out;
     float2 at = fall.at;
     float age = fall.age;
-    bool onCloth = u.shelter.w > 0 && abs(at.x - u.shelter.x) < u.shelter.z * 0.95;
-    if (age < 0 || onCloth || (at.x > info.notch.x + 8 && at.x < info.notch.y - 8)) {
+    if (age < 0 || (at.x > info.notch.x + 8 && at.x < info.notch.y - 8)) {
         out.position = float4(2, 2, 0, 1);
         return out;
     }

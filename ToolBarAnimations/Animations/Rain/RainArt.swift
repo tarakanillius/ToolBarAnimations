@@ -8,7 +8,7 @@ struct RainArt {
     static let horizon = 0.77
 
     let picture: SpriteSheet
-    let people: SpriteSheet, umbrella: SpriteSheet
+    let people: SpriteSheet
     static let steps = 8, coats = 4, scale = 2.0
 
     @MainActor
@@ -24,10 +24,6 @@ struct RainArt {
         people = SpriteSheet(count: Self.steps * Self.coats, width: Int(30 * Self.scale), height: Int(36 * Self.scale)) { context, i in
             context.scaleBy(x: Self.scale, y: Self.scale)
             RainPainter.walker(context, step: Double(i % Self.steps) / Double(Self.steps), coat: i / Self.steps, settings)
-        }
-        umbrella = SpriteSheet(count: 1, width: Int(72 * Self.scale), height: Int(56 * Self.scale)) { context, _ in
-            context.scaleBy(x: Self.scale, y: Self.scale)
-            RainPainter.openUmbrella(context)
         }
     }
 }

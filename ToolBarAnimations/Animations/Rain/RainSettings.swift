@@ -11,7 +11,7 @@ struct RainSettings: SceneSettings {
     var size = 1.0
     var wind = 0.25
     var splashes = 0.8
-    var shelter = true
+    var wipes = true
 
     var lightning = 0.0
     var clouds = 0.6
@@ -136,8 +136,7 @@ extension RainScene {
                 .slider("Drop size", \.size, 0.5...2, .times),
                 .slider("Wind", \.wind, -1...1).when { !isWindow($0) },
                 .slider("Splashes", \.splashes, 0...1).when { !isWindow($0) },
-                .toggle("Umbrella at the pointer", \.shelter).when { !isWindow($0) },
-                .toggle("Pointer wipes the glass", \.shelter).when(isWindow),
+                .toggle("Pointer wipes the glass", \.wipes).when(isWindow),
                 .slider("Fogged glass", \.fog, 0...1).when(isWindow),
             ]),
             ControlGroup("Place", [

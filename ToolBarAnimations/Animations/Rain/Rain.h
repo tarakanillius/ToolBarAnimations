@@ -5,7 +5,6 @@ using namespace metal;
 // Must match RainScene.Uniforms.
 struct RainUniforms {
     float4 skyTop, skyLow, light, rain, ground;
-    float4 shelter;    // umbrella x, y, half width, 1 when it is open
     float2 flash;      // lightning x and strength
     float2 sun;        // position; far away without a sun
     float clock, fall; // time, and time scaled by the speed of the rain

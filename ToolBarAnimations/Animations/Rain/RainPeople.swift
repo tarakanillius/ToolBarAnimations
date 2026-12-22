@@ -6,7 +6,7 @@ extension RainPainter {
     static func walker(_ context: CGContext, step: Double, coat: Int, _ settings: RainSettings) {
         context.setLineCap(.round)
         context.setLineJoin(.round)
-        let canopy = [RGBA(0.78, 0.13, 0.16), RGBA(0.12, 0.14, 0.2), RGBA(0.95, 0.66, 0.12), RGBA(0.1, 0.42, 0.55)][coat]
+        let canopy = [RGBA(0.24, 0.36, 0.30), RGBA(0.12, 0.14, 0.2), RGBA(0.95, 0.66, 0.12), RGBA(0.1, 0.42, 0.55)][coat]
         let cloth = [RGBA(0.13, 0.14, 0.2), RGBA(0.32, 0.25, 0.2), RGBA(0.1, 0.17, 0.22), RGBA(0.22, 0.2, 0.26)][coat], skin = RGBA(0.72, 0.52, 0.42)
         let swing = sin(step * 2 * .pi), bob = abs(cos(step * 2 * .pi)) * 0.7
         func line(_ points: [(Double, Double)], _ width: Double, _ color: RGBA) {
@@ -47,50 +47,5 @@ extension RainPainter {
         context.drawLinearGradient(gradient, start: CGPoint(x: 11, y: 0), end: CGPoint(x: 22, y: 11), options: [.drawsAfterEndLocation, .drawsBeforeStartLocation])
         for x in [11.0, 16.5, 22] { line([(16.6, 1.2 - bob), (x, 9.6 - bob)], 0.35, canopy.mixed(with: .black, 0.4)) }
         context.restoreGState()
-    }
-
-    /// The umbrella that follows the pointer; the tip is at (36, 4).
-    static func openUmbrella(_ context: CGContext) {
-        context.setLineCap(.round)
-        let red = RGBA(0.86, 0.16, 0.2)
-        context.setStrokeColor(RGBA(0.78, 0.8, 0.84).cgColor)
-        context.setLineWidth(1.4)
-        context.move(to: CGPoint(x: 36, y: 3))
-        context.addLine(to: CGPoint(x: 36, y: 46))
-        context.strokePath()
-        context.setStrokeColor(RGBA(0.5, 0.3, 0.17).cgColor)
-        context.setLineWidth(2.4)
-        context.move(to: CGPoint(x: 36, y: 41))
-        context.addLine(to: CGPoint(x: 36, y: 48))
-        context.addArc(center: CGPoint(x: 39.4, y: 48), radius: 3.4, startAngle: .pi, endAngle: 0.1, clockwise: true)
-        context.strokePath()
-        // Eight panels; the ones that face the light are brighter.
-        let ribs = [2.0, 11.5, 24, 36, 48, 60.5, 70]
-        for i in 0..<6 {
-            let a = ribs[i], b = ribs[i + 1]
-            func rim(_ x: Double) -> Double { 26 - 3.4 * (1 - pow((x - 36) / 34, 2)) }
-            let panel = CGMutablePath()
-            panel.move(to: CGPoint(x: 36, y: 6))
-            panel.addQuadCurve(to: CGPoint(x: a, y: rim(a)), control: CGPoint(x: 36 + (a - 36) * 0.8, y: 6.5))
-            panel.addQuadCurve(to: CGPoint(x: b, y: rim(b)), control: CGPoint(x: (a + b) / 2, y: rim((a + b) / 2) - 4))
-            panel.addQuadCurve(to: CGPoint(x: 36, y: 6), control: CGPoint(x: 36 + (b - 36) * 0.8, y: 6.5))
-            let light = [0.1, 0.32, 0.42, 0.22, 0.05, 0][i], dark = [0.3, 0.12, 0.05, 0.16, 0.32, 0.48][i]
-            context.saveGState()
-            context.addPath(panel)
-            context.clip()
-            let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colors: [red.mixed(with: .white, light).cgColor, red.mixed(with: .black, dark + 0.12).cgColor] as CFArray, locations: nil)!
-            context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: 6), end: CGPoint(x: 0, y: 27), options: [])
-            context.restoreGState()
-            context.addPath(panel)
-            context.setStrokeColor(RGBA(0.3, 0.02, 0.06, 0.6).cgColor)
-            context.setLineWidth(0.6)
-            context.strokePath()
-        }
-        // Wet shine.
-        context.setStrokeColor(RGBA(1, 1, 1, 0.55).cgColor)
-        context.setLineWidth(1.2)
-        context.move(to: CGPoint(x: 15, y: 15))
-        context.addQuadCurve(to: CGPoint(x: 29, y: 8.6), control: CGPoint(x: 21, y: 10))
-        context.strokePath()
     }
 }
