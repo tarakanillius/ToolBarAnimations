@@ -1,0 +1,3 @@
+/* Lines stop short of the text instead of running through it. */
+.messageText, .loopText, .loopText > tspan { paint-order: stroke; stroke: #12161d !important; stroke-width: 10px !important; stroke-linejoin: round; }
+.edgeLabel, .edgeLabel p, .edgeLabel span { background-color: #12161d !important; }

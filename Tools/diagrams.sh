@@ -9,6 +9,6 @@ export PUPPETEER_SKIP_DOWNLOAD=1
 export PUPPETEER_EXECUTABLE_PATH=${PUPPETEER_EXECUTABLE_PATH:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}
 for source in $root/docs/diagrams/*.mmd; do
   name=${source:t:r}
-  npx --yes @mermaid-js/mermaid-cli@11 --quiet -i $source -o $out/$name.png -c $root/docs/diagrams/theme.json -b '#12161d' -s 2
+  npx --yes @mermaid-js/mermaid-cli@11 --quiet -i $source -o $out/$name.png -c $root/docs/diagrams/theme.json -C $root/docs/diagrams/style.css -b '#12161d' -s 2
   cwebp -quiet -lossless $out/$name.png -o $root/docs/images/diagram-$name.webp
 done
