@@ -28,7 +28,7 @@ final class SnowScene: ToolbarScene {
         [
             Theme("Gentle"),
             Theme("Blizzard") {
-                $0.amount = 1
+                $0.amount = 0.75
                 $0.speed = 1.7
                 $0.wind = 1
                 $0.size = 0.85
