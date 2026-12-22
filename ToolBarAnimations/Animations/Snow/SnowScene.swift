@@ -10,8 +10,13 @@ struct SnowSettings: SceneSettings {
     var depth = 0.35
     var settles = true
     var crystals = true
+    var landscape = true
+    var trees = 0.6
+    var cabins = true
     var color = RGBA(0.95, 0.98, 1)
     var shade = RGBA(0.62, 0.76, 0.95)
+    var forest = RGBA(0.09, 0.17, 0.25)
+    var window = RGBA(1, 0.76, 0.36)
 }
 
 /// Snowfall in three depths. Near flakes are crystals that turn as they fall; flakes that
@@ -45,6 +50,7 @@ final class SnowScene: ToolbarScene {
             },
             Theme("Air only") {
                 $0.settles = false
+                $0.landscape = false
                 $0.amount = 0.4
             },
         ]
@@ -63,9 +69,16 @@ final class SnowScene: ToolbarScene {
                 .toggle("Snow settles", \.settles),
                 .slider("Depth", \.depth, 0.1...0.8).when(\.settles),
             ]),
+            ControlGroup("Landscape", [
+                .toggle("Hills and forest", \.landscape),
+                .slider("Trees", \.trees, 0...1).when(\.landscape),
+                .toggle("Cabins", \.cabins).when(\.landscape),
+            ]),
             ControlGroup("Color", [
                 .color("Snow", \.color),
                 .color("Shade", \.shade),
+                .color("Forest", \.forest).when(\.landscape),
+                .color("Windows", \.window).when { $0.landscape && $0.cabins },
             ]),
         ]
     }
@@ -86,6 +99,12 @@ final class SnowScene: ToolbarScene {
         var snow: SIMD4<Float>, shade: SIMD4<Float>
         var cell: Float
         var count: Int32
+    }
+
+    /// Must match SnowLandscape in Snow.metal.
+    private struct Landscape {
+        var near: SIMD4<Float>, far: SIMD4<Float>, snow: SIMD4<Float>, window: SIMD4<Float>
+        var base: Float, trees: Float, cabins: Float
     }
 
     private let settings: SnowSettings
@@ -196,6 +215,13 @@ final class SnowScene: ToolbarScene {
                 shape.softness = radius * 0.9
                 soft.append(shape)
             }
+        }
+        if settings.landscape {
+            frame.shader("snowLandscape", Landscape(
+                near: settings.forest.simd, far: settings.forest.mixed(with: settings.shade, 0.5).simd, snow: settings.shade.mixed(with: settings.color, 0.6).simd,
+                window: settings.window.simd, base: settings.settles ? Float(settings.depth) * layout.height * 0.5 : 0,
+                trees: Float(settings.trees), cabins: settings.cabins ? 1 : 0
+            ))
         }
         frame.shapes(soft)
         frame.sprites(crystals, sharp)
