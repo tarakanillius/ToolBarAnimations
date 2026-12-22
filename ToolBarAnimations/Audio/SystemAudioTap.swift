@@ -30,9 +30,16 @@ final class SystemAudioTap: @unchecked Sendable {
     private var ioProc: AudioDeviceIOProcID?
     private var isCapturing = false
     private var observedDevice = AudioObjectID(kAudioObjectUnknown)
-    private var isObservingDefault = false
+    /// Processes whose playback is being watched while capture is stopped or running.
+    private var observedProcesses = Set<AudioObjectID>()
+    private var isObservingSystem = false
     private lazy var defaultDeviceChanged: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.rebuild() }
-    private lazy var deviceActivityChanged: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.startIfPlaying() }
+    private lazy var activityChanged: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.startIfPlaying() }
+    private lazy var processesChanged: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+        guard let self, enabled else { return }
+        observeProcesses()
+        startIfPlaying()
+    }
 
     init(ring: SampleRing, onState: @escaping @MainActor (State) -> Void) {
         self.ring = ring
@@ -46,7 +53,7 @@ final class SystemAudioTap: @unchecked Sendable {
             guard value != enabled else { return }
             enabled = value
             if value {
-                observeDefaultDevice()
+                observeSystem()
                 rebuild()
             } else {
                 teardown()
@@ -168,42 +175,72 @@ final class SystemAudioTap: @unchecked Sendable {
 
     // MARK: Listeners
 
-    private func observeDefaultDevice() {
-        guard !isObservingDefault else { return }
-        isObservingDefault = true
-        var address = Self.address(kAudioHardwarePropertyDefaultOutputDevice)
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, queue, defaultDeviceChanged)
+    private func observeSystem() {
+        guard !isObservingSystem else { return }
+        isObservingSystem = true
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        // A restarted audio service forgets every tap, so it needs the same rebuild as a new device.
+        for selector in [kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyServiceRestarted] {
+            var address = Self.address(selector)
+            AudioObjectAddPropertyListenerBlock(system, &address, queue, defaultDeviceChanged)
+        }
+        var address = Self.address(kAudioHardwarePropertyProcessObjectList)
+        AudioObjectAddPropertyListenerBlock(system, &address, queue, processesChanged)
+    }
+
+    /// The default device alone is not enough: an app can play to another device, or start while
+    /// the default one is still running for someone else, and neither changes the device's state.
+    private func observeProcesses() {
+        let current = Set(Self.processes())
+        var address = Self.address(kAudioProcessPropertyIsRunning)
+        for process in observedProcesses.subtracting(current) {
+            AudioObjectRemovePropertyListenerBlock(process, &address, queue, activityChanged)
+        }
+        for process in current.subtracting(observedProcesses) {
+            AudioObjectAddPropertyListenerBlock(process, &address, queue, activityChanged)
+        }
+        observedProcesses = current
     }
 
     private func observeActivity() {
+        observeProcesses()
         var device = AudioObjectID(kAudioObjectUnknown)
         guard observedDevice == kAudioObjectUnknown,
               Self.read(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultOutputDevice, into: &device) == noErr,
               device != kAudioObjectUnknown else { return }
         observedDevice = device
         var address = Self.address(kAudioDevicePropertyDeviceIsRunningSomewhere)
-        AudioObjectAddPropertyListenerBlock(device, &address, queue, deviceActivityChanged)
+        AudioObjectAddPropertyListenerBlock(device, &address, queue, activityChanged)
     }
 
     private func stopObservingActivity() {
+        var running = Self.address(kAudioProcessPropertyIsRunning)
+        for process in observedProcesses {
+            AudioObjectRemovePropertyListenerBlock(process, &running, queue, activityChanged)
+        }
+        observedProcesses = []
         guard observedDevice != kAudioObjectUnknown else { return }
         var address = Self.address(kAudioDevicePropertyDeviceIsRunningSomewhere)
-        AudioObjectRemovePropertyListenerBlock(observedDevice, &address, queue, deviceActivityChanged)
+        AudioObjectRemovePropertyListenerBlock(observedDevice, &address, queue, activityChanged)
         observedDevice = AudioObjectID(kAudioObjectUnknown)
     }
 
     // MARK: Core Audio helpers
 
-    private static func isAnotherProcessPlaying() -> Bool {
+    private static func processes() -> [AudioObjectID] {
         let system = AudioObjectID(kAudioObjectSystemObject)
         var address = address(kAudioHardwarePropertyProcessObjectList)
         var size: UInt32 = 0
-        guard AudioObjectGetPropertyDataSize(system, &address, 0, nil, &size) == noErr, size > 0 else { return false }
+        guard AudioObjectGetPropertyDataSize(system, &address, 0, nil, &size) == noErr, size > 0 else { return [] }
         var processes = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.stride)
-        guard AudioObjectGetPropertyData(system, &address, 0, nil, &size, &processes) == noErr else { return false }
+        guard AudioObjectGetPropertyData(system, &address, 0, nil, &size, &processes) == noErr else { return [] }
+        // The list can shrink between the two calls.
+        return Array(processes.prefix(Int(size) / MemoryLayout<AudioObjectID>.stride))
+    }
 
+    private static func isAnotherProcessPlaying() -> Bool {
         let me = getpid()
-        return processes.contains { process in
+        return processes().contains { process in
             var running: UInt32 = 0
             var pid: pid_t = 0
             return read(process, kAudioProcessPropertyIsRunningOutput, into: &running) == noErr && running != 0
