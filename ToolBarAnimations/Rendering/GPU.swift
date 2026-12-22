@@ -8,8 +8,12 @@ final class GPU {
     let device: MTLDevice
     let library: MTLLibrary
     private let queue: MTLCommandQueue
-    private var pipelines: [String: MTLRenderPipelineState] = [:]
+    private var pipelines: [PipelineKey: MTLRenderPipelineState] = [:]
     private let scratch: ScratchPool
+
+    private struct PipelineKey: Hashable {
+        let vertex: String, fragment: String
+    }
 
     private init() {
         // Every Mac that runs macOS 14 has Metal, so there is no fallback.
@@ -39,13 +43,13 @@ final class GPU {
 
     /// Pipelines blend premultiplied colors, so a color with alpha 0 adds light.
     func pipeline(vertex: String, fragment: String) -> MTLRenderPipelineState {
-        let key = vertex + "|" + fragment
+        let key = PipelineKey(vertex: vertex, fragment: fragment)
         if let pipeline = pipelines[key] { return pipeline }
         guard let vertexFunction = library.makeFunction(name: vertex), let fragmentFunction = library.makeFunction(name: fragment) else {
             fatalError("Missing shader \(vertex) or \(fragment)")
         }
         let descriptor = MTLRenderPipelineDescriptor()
-        descriptor.label = key
+        descriptor.label = "\(vertex), \(fragment)"
         descriptor.vertexFunction = vertexFunction
         descriptor.fragmentFunction = fragmentFunction
         let target = descriptor.colorAttachments[0]!

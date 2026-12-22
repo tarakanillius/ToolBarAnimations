@@ -9,6 +9,7 @@ enum Catalog {
         SceneKind(SpaceScene.self),
         SceneKind(FireworksScene.self),
         SceneKind(FireScene.self),
+        SceneKind(MatrixScene.self),
     ]
 
     static func kind(_ id: String) -> SceneKind { all.first { $0.id == id } ?? all[0] }
