@@ -3,6 +3,7 @@ import SwiftUI
 /// A scene type with its settings type hidden, so the app can treat all animations alike.
 @MainActor
 struct SceneKind: Identifiable {
+    let type: any ToolbarScene.Type
     let info: SceneInfo
     nonisolated var id: String { info.id }
 
@@ -16,6 +17,7 @@ struct SceneKind: Identifiable {
     let customizePage: (SettingsStore, Engine) -> AnyView
 
     init<Scene: ToolbarScene>(_ scene: Scene.Type) {
+        type = scene
         info = scene.info
         defaults = Scene.Settings()
         themeNames = scene.themes.map(\.name)
