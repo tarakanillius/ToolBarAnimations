@@ -11,17 +11,6 @@ struct CatActor {
         var base: SIMD4<Float>, second: SIMD4<Float>, third: SIMD4<Float>, eye: SIMD4<Float>
     }
 
-    /// Must match CatBody in Cat.metal.
-    struct Body {
-        var frame: SIMD4<Float>, hipBelly: SIMD4<Float>, chestHead: SIMD4<Float>, girth: SIMD4<Float>
-        var foreNear: (SIMD4<Float>, SIMD4<Float>), foreFar: (SIMD4<Float>, SIMD4<Float>)
-        var hindNear: (SIMD4<Float>, SIMD4<Float>), hindFar: (SIMD4<Float>, SIMD4<Float>)
-        var tail: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
-        var face: SIMD4<Float>, mood: SIMD4<Float>
-        var base: SIMD4<Float>, second: SIMD4<Float>, third: SIMD4<Float>, eye: SIMD4<Float>
-        var light: SIMD4<Float>, rim: SIMD4<Float>
-    }
-
     /// Limits of the world as the cat sees it.
     struct Stage {
         var width: Float
@@ -33,20 +22,24 @@ struct CatActor {
 
     private(set) var x: Float
     private(set) var mood = Mood.sitting
-    private let coat: Coat, stage: Stage
+    let coat: Coat
+    private let stage: Stage
     private var random: Random
-    private var pose = CatPose.sit
-    private var tail: CatTail
+    private(set) var pose = CatPose.sit
+    private(set) var tail: CatTail
 
     private var clock: Float = 0, until: Float = 4
-    private var speed: Float = 0, goal: Float?, gaitPhase: Float = 0, gait: Float = 0
+    private var goal: Float?
+    private(set) var speed: Float = 0, gaitPhase: Float = 0, gait: Float = 0
     /// 1 faces right, -1 left; in between it is turning.
-    private var facing: Float = 1, heading: Float = 1
-    private var height: Float = 0, leapFrom: Float = 0, leapTo: Float = 0
+    private(set) var facing: Float = 1
+    private var heading: Float = 1
+    private(set) var height: Float = 0
+    private var leapFrom: Float = 0, leapTo: Float = 0
     private var wasPlaying = 0, patience: Float = 0, hasStruck = false
     private var interest: SIMD2<Float>?
-    private var breath: Float = 0, blink: Float = -1, untilBlink: Float = 3
-    private var ears = SIMD2<Float>.zero, untilFlick: Float = 2, pupil: Float = 0.4
+    private(set) var breath: Float = 0, blink: Float = -1, ears = SIMD2<Float>.zero, pupil: Float = 0.4
+    private var untilBlink: Float = 3, untilFlick: Float = 2
     private var isAwake: Bool { mood != .sleeping }
 
     init(coat: Coat, stage: Stage, x: Float, seed: UInt64, mood: Mood) {
@@ -244,7 +237,7 @@ struct CatActor {
         let before = speed, wasAt = x
         move(dt)
         settle(dt)
-        let pull = SIMD2((x - wasAt) / max(dt, 1e-4) - before, 0) * facing
+        let pull = mood == .leaping ? .zero : SIMD2((x - wasAt) / max(dt, 1e-4) - before, 0) * facing
         tail.step(dt, pose, pull: SIMD2(pull.x * 0.5, 0), tempo: isAwake ? 1 : 0.4)
         live(dt)
     }
@@ -265,7 +258,7 @@ struct CatActor {
         // It turns on the spot before it walks the other way.
         if heading * facing < 0.6 { wanted *= 0.15 }
         speed += (wanted - speed) * min(1, 4.5 * dt)
-        facing += (heading - facing) * min(1, 8 * dt)
+        facing += (heading - facing) * min(1, 6 * dt)
         if mood == .leaping {
             let t = min(1, clock / until)
             x = leapFrom + (leapTo - leapFrom) * t
@@ -363,72 +356,4 @@ struct CatActor {
     var perch: SIMD2<Float> { SIMD2(x + (pose.hip.x + 1) * facing, pose.hip.y + 4.6) }
     /// Just above the head, where dreams rise.
     var dreams: SIMD2<Float>? { mood == .sleeping && clock > 3 ? SIMD2(x + (pose.head.x + 2) * facing, pose.head.y + 5) : nil }
-
-    // MARK: Drawing
-
-    /// Paw of the gait: it stands still on the ground, then swings forward in an arc.
-    private func paw(_ home: Float, _ offset: Float, _ running: Float) -> SIMD2<Float> {
-        let t = (gaitPhase + offset).truncatingRemainder(dividingBy: 1), stance = 0.66 - 0.17 * running
-        let sweep = (9.8 + 9.5 * running) * stance
-        if t < stance { return SIMD2(home + sweep * (0.5 - t / stance), 0) }
-        let s = (t - stance) / (1 - stance), ease = s * s * (3 - 2 * s)
-        return SIMD2(home + sweep * (ease - 0.5), sin(.pi * s) * (1.5 + 1.6 * running))
-    }
-
-    func body(scale: Float, ground: Float, light: SIMD4<Float>, rim: SIMD4<Float>) -> Body {
-        var pose = pose
-        let running = ((abs(speed) - 10) / 10).clamped(to: 0...1), beat = gaitPhase * 4 * Float.pi
-        // Walk: hind, fore on one side, then the other. Trot: diagonal pairs.
-        let foreNear = SIMD2(pose.fore.x, pose.fore.y) * (1 - gait) + paw(5.6, 0.25 + 0.25 * running, running) * gait
-        let foreFar = SIMD2(pose.fore.z, pose.fore.w) * (1 - gait) + paw(6.0, 0.75 + 0.25 * running, running) * gait
-        let hindNear = SIMD2(pose.hind.x, pose.hind.y) * (1 - gait) + paw(-5.6, 0, running) * gait
-        let hindFar = SIMD2(pose.hind.z, pose.hind.w) * (1 - gait) + paw(-5.0, 0.5, running) * gait
-        let bounce = (0.20 + 0.42 * running) * gait
-        pose.hip.y += bounce * sin(beat)
-        pose.chest.y += bounce * sin(beat + 1.3)
-        pose.belly.y += bounce * 0.6 * sin(beat + 0.7)
-        pose.head += SIMD2(0.18 * gait * sin(beat + 0.4), bounce * 0.45 * sin(beat + 1.9))
-        let air = sin(breath) * (mood == .sleeping ? 0.15 : 0.07)
-        pose.belly.y += air * 0.5
-        pose.chest.y += air * 0.4
-        pose.head.y += air * 0.5
-
-        let lift = SIMD2(0, height)
-        func pack(_ a: SIMD2<Float>, _ b: SIMD2<Float>) -> SIMD4<Float> { SIMD4(a.x, a.y + lift.y, b.x, b.y + lift.y) }
-        func foreleg(_ paw: SIMD2<Float>, _ dx: Float) -> (SIMD4<Float>, SIMD4<Float>) {
-            let shoulder = pose.chest + SIMD2(0.5 + dx, -0.9), raised = min(1, paw.y / 5)
-            let wrist = paw + SIMD2(-0.35 - 0.6 * raised, 1.7 - 1.2 * raised)
-            return (pack(shoulder, catJoint(shoulder, wrist, 4.1, 4.0, -1)), pack(wrist, paw))
-        }
-        func hindleg(_ paw: SIMD2<Float>, _ dx: Float) -> (SIMD4<Float>, SIMD4<Float>) {
-            let joint = pose.hip + SIMD2(0.3 + dx, -0.7), fold = pose.fold, airborne = min(1, paw.y / 3)
-            let hock = paw + SIMD2(-1.5 - 1.6 * fold - 0.5 * airborne, 2.7 - 1.9 * fold - 0.8 * airborne)
-            return (pack(joint, catJoint(joint, hock, 4.3, 4.3, 1)), pack(hock, paw))
-        }
-        let t = tail.points
-        func pair(_ i: Int) -> SIMD4<Float> { SIMD4(t[i].x, t[i].y + height, t[i + 1].x, t[i + 1].y + height) }
-        let shut = blink < 0 ? 1 : abs(blink * 2 - 1), side: Float = facing < 0 ? -1 : 1
-        return Body(
-            frame: SIMD4(x * scale, ground, scale, side * max(0.42, abs(facing))),
-            hipBelly: pack(pose.hip, pose.belly), chestHead: pack(pose.chest, pose.head),
-            girth: SIMD4(pose.girth.x, pose.girth.y * (1 + air * 0.35), pose.girth.z, 0.95 + coat.second.w * 0.9),
-            foreNear: foreleg(foreNear, 0), foreFar: foreleg(foreFar, 0.5), hindNear: hindleg(hindNear, 0), hindFar: hindleg(hindFar, 0.6),
-            tail: (pair(0), pair(2), pair(4), pair(6), pair(8)),
-            face: SIMD4(pose.face.x, pose.face.y, pose.face.z, pose.face.w * shut), mood: SIMD4(ears.x, ears.y, pupil, mood == .sleeping ? 1 : 0),
-            base: coat.base, second: coat.second, third: coat.third, eye: coat.eye, light: light, rim: rim
-        )
-    }
-
-    /// Soft shade under the body and the paws.
-    func shadow(scale: Float, ground: Float) -> [Shape] {
-        let fade = max(0.25, 1 - height / 9) * 0.42
-        return [Shape(center: SIMD2((x + 0.3 * facing) * scale, ground + 0.1 * scale), halfSize: SIMD2(6.2 * max(0.4, abs(facing)), 0.25) * scale, color: SIMD4(0, 0, 0, fade), radius: 0.25 * scale, softness: 1.9 * scale)]
-    }
-
-    func draw(in frame: Frame, scale: Float, ground: Float, light: SIMD4<Float>, rim: SIMD4<Float>) {
-        frame.shapes(shadow(scale: scale, ground: ground))
-        let body = body(scale: scale, ground: ground, light: light, rim: rim), reach = SIMD2<Float>(25, 29) * scale
-        let box = SIMD4(x * scale - reach.x, ground - reach.y, x * scale + reach.x, ground + 1.5 * scale)
-        frame.moving(vertex: "catVertex", fragment: "catFragment", [box], vertexCount: 4, body)
-    }
 }

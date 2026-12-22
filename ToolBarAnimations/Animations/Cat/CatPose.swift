@@ -30,32 +30,32 @@ struct CatPose {
     }
 
     static let stand = CatPose(
-        hip: SIMD2(-5.4, 9.1), belly: SIMD2(-0.2, 8.6), chest: SIMD2(5.0, 9.2), head: SIMD2(9.4, 13.6),
+        hip: SIMD2(-5.4, 9.1), belly: SIMD2(-0.2, 8.6), chest: SIMD2(5.0, 9.2), head: SIMD2(9.5, 11.9),
         fore: SIMD4(5.4, 0, 6.2, 0), hind: SIMD4(-5.8, 0, -4.9, 0), fold: 0,
-        face: SIMD4(0.98, 0, 0, 1), tail: SIMD4(2.35, -0.10, -0.62, 0.16)
+        face: SIMD4(1.15, 0, 0, 1), tail: SIMD4(2.35, -0.10, -0.62, 0.16)
     )
     static let sit = CatPose(
-        hip: SIMD2(-3.4, 3.6), belly: SIMD2(-1.3, 6.3), chest: SIMD2(1.5, 9.0), head: SIMD2(3.0, 14.7),
+        hip: SIMD2(-3.4, 3.6), belly: SIMD2(-1.3, 6.3), chest: SIMD2(1.5, 9.0), head: SIMD2(3.3, 13.7),
         fore: SIMD4(3.2, 0, 4.2, 0), hind: SIMD4(1.0, 0, 1.6, 0), fold: 1,
         face: SIMD4(0.55, 0, 0, 1), tail: SIMD4(3.30, 0.02, -0.28, 0.12), girth: SIMD3(3.75, 3.9, 3.3)
     )
     static let groom = CatPose(
         hip: SIMD2(-3.4, 3.6), belly: SIMD2(-1.2, 6.2), chest: SIMD2(1.7, 8.7), head: SIMD2(4.0, 13.3),
-        fore: SIMD4(6.6, 9.6, 4.0, 0), hind: SIMD4(1.0, 0, 1.6, 0), fold: 1,
-        face: SIMD4(0.92, -0.16, 0.10, 0.05), tail: SIMD4(3.30, 0.02, -0.28, 0.08), girth: SIMD3(3.75, 3.9, 3.3)
+        fore: SIMD4(6.7, 10.2, 4.0, 0), hind: SIMD4(1.0, 0, 1.6, 0), fold: 1,
+        face: SIMD4(0.92, -0.22, 0.10, 0.05), tail: SIMD4(3.30, 0.02, -0.28, 0.08), girth: SIMD3(3.75, 3.9, 3.3)
     )
     static let stretch = CatPose(
         hip: SIMD2(-5.2, 9.6), belly: SIMD2(-0.6, 6.7), chest: SIMD2(4.4, 4.2), head: SIMD2(8.0, 7.2),
         fore: SIMD4(10.2, 0, 11.2, 0), hind: SIMD4(-5.8, 0, -4.9, 0), fold: 0,
-        face: SIMD4(0.95, 0.10, 0.10, 0.05), tail: SIMD4(2.0, -0.12, -0.35, 0.12)
+        face: SIMD4(0.95, 0.10, 0.10, 0.05), tail: SIMD4(2.45, -0.10, -0.42, 0.12)
     )
     static let loaf = CatPose(
-        hip: SIMD2(-4.2, 3.6), belly: SIMD2(0, 3.9), chest: SIMD2(3.8, 4.1), head: SIMD2(5.9, 9.3),
+        hip: SIMD2(-4.2, 3.6), belly: SIMD2(0, 3.9), chest: SIMD2(3.8, 4.1), head: SIMD2(6.0, 8.3),
         fore: SIMD4(5.6, 0, 6.6, 0), hind: SIMD4(-1.2, 0, -0.6, 0), fold: 1,
         face: SIMD4(0.6, -0.02, 0, 0.62), tail: SIMD4(3.35, 0.04, -0.22, 0.07), girth: SIMD3(3.8, 3.9, 3.6)
     )
     static let sleep = CatPose(
-        hip: SIMD2(-3.9, 3.5), belly: SIMD2(-0.2, 4.2), chest: SIMD2(3.4, 3.4), head: SIMD2(5.6, 3.9),
+        hip: SIMD2(-3.9, 3.5), belly: SIMD2(-0.2, 4.2), chest: SIMD2(3.2, 3.4), head: SIMD2(6.9, 3.5),
         fore: SIMD4(6.6, 0, 7.4, 0), hind: SIMD4(0.4, 0, 1.0, 0), fold: 1,
         face: SIMD4(0.50, -0.10, -0.22, 0), tail: SIMD4(4.0, 0.52, 0.02, 0.0), girth: SIMD3(3.9, 4.2, 3.6)
     )
@@ -65,7 +65,7 @@ struct CatPose {
         face: SIMD4(0.95, 0.04, 0, 1), tail: SIMD4(3.1, -0.02, -0.22, 0.32)
     )
     static let leap = CatPose(
-        hip: SIMD2(-5.2, 8.6), belly: SIMD2(0, 9.4), chest: SIMD2(5.2, 10.6), head: SIMD2(9.4, 14.0),
+        hip: SIMD2(-5.2, 8.6), belly: SIMD2(0, 9.4), chest: SIMD2(5.2, 10.6), head: SIMD2(9.9, 13.0),
         fore: SIMD4(11.6, 9.8, 12.2, 8.0), hind: SIMD4(-9.8, 4.2, -9.2, 3.2), fold: 0,
         face: SIMD4(0.98, 0.08, 0, 1), tail: SIMD4(2.9, -0.05, -0.10, 0.10)
     )

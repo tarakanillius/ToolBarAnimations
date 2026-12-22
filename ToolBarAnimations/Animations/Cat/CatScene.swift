@@ -30,7 +30,7 @@ struct CatSettings: SceneSettings {
 
     var fur = RGBA(0.55, 0.42, 0.34)
     var marks = RGBA(0.26, 0.18, 0.14)
-    var eyes = RGBA(0.62, 0.82, 0.30)
+    var eyes = RGBA(0.70, 0.66, 0.30)
     var toyColor = RGBA(0.90, 0.22, 0.32)
     var sky = RGBA(0.13, 0.17, 0.33)
     var horizon = RGBA(0.50, 0.33, 0.38)
@@ -109,7 +109,7 @@ final class CatScene: ToolbarScene {
         self.layout = layout
         let u = layout.height / 39
         unit = u
-        scale = 1.5 * u * Float(settings.size)
+        scale = 1.7 * u * Float(settings.size)
         func scenery(_ color: RGBA) -> RGBA { layout.isDark ? color : color.lighter(0.55) }
         func packed(_ color: RGBA, _ w: Double = 1) -> SIMD4<Float> { SIMD4(Float(color.red), Float(color.green), Float(color.blue), Float(w)) }
 
@@ -148,17 +148,17 @@ final class CatScene: ToolbarScene {
     private static func coat(_ coat: CatSettings.Coat, _ settings: CatSettings, seed: Float) -> CatActor.Coat {
         // Base, markings, third color, pattern of Cat.metal.
         let look: (RGBA, RGBA, RGBA, Float) = switch coat {
-        case .ginger: (RGBA(0.90, 0.53, 0.20), RGBA(0.62, 0.27, 0.07), RGBA(1, 0.88, 0.72), 1)
-        case .black: (RGBA(0.20, 0.19, 0.23), RGBA(0.27, 0.26, 0.31), .white, 0)
-        case .tuxedo: (RGBA(0.18, 0.18, 0.21), RGBA(0.94, 0.94, 0.95), .white, 2)
-        case .calico: (RGBA(0.91, 0.52, 0.18), RGBA(0.17, 0.14, 0.14), RGBA(0.95, 0.93, 0.89), 3)
-        case .siamese: (RGBA(0.91, 0.84, 0.73), RGBA(0.25, 0.17, 0.14), .white, 4)
-        case .grey: (RGBA(0.46, 0.50, 0.57), RGBA(0.62, 0.66, 0.72), .white, 0)
-        case .white: (RGBA(0.93, 0.92, 0.90), RGBA(1, 1, 1), .white, 0)
+        case .ginger: (RGBA(0.73, 0.52, 0.33), RGBA(0.45, 0.25, 0.12), RGBA(0.93, 0.85, 0.75), 1)
+        case .black: (RGBA(0.115, 0.105, 0.115), RGBA(0.18, 0.165, 0.17), .white, 0)
+        case .tuxedo: (RGBA(0.115, 0.11, 0.12), RGBA(0.90, 0.89, 0.87), .white, 2)
+        case .calico: (RGBA(0.80, 0.46, 0.20), RGBA(0.13, 0.11, 0.11), RGBA(0.91, 0.89, 0.85), 3)
+        case .siamese: (RGBA(0.84, 0.76, 0.65), RGBA(0.20, 0.13, 0.10), .white, 4)
+        case .grey: (RGBA(0.36, 0.385, 0.43), RGBA(0.50, 0.53, 0.58), .white, 0)
+        case .white: (RGBA(0.89, 0.87, 0.84), RGBA(0.97, 0.95, 0.93), .white, 0)
         case .custom: (settings.fur, settings.marks, settings.fur.lighter(0.6), 1)
         }
         func packed(_ color: RGBA, _ w: Float) -> SIMD4<Float> { SIMD4(Float(color.red), Float(color.green), Float(color.blue), w) }
-        let eye = coat == .siamese ? RGBA(0.35, 0.66, 1) : settings.eyes
+        let eye = coat == .siamese ? RGBA(0.36, 0.58, 0.82) : settings.eyes
         return CatActor.Coat(base: packed(look.0, look.3), second: packed(look.1, Float(settings.fluff)), third: packed(look.2, seed), eye: packed(eye, 1))
     }
 

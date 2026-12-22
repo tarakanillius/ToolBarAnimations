@@ -9,7 +9,7 @@ struct CatToys {
         case none, yarn, butterfly
     }
 
-    /// Must match CatYarn in Cat.metal.
+    /// Must match CatYarn in CatToys.metal.
     private struct Yarn {
         var place: SIMD4<Float>, color: SIMD4<Float>, light: SIMD4<Float>
     }

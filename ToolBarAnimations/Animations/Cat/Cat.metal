@@ -1,363 +1,420 @@
 #include "../../Rendering/Common.h"
 
-// A cat made of soft tapered limbs. Every pixel finds the limbs around it, blends them like
-// clay and reads its fur, pattern and light from the rounded surface that results.
-// Lengths are in cat units; a standing cat is about ten of them high at the shoulder.
+// A cat sculpted from soft tapered limbs in three dimensions. A ray per pixel finds the
+// surface, which then gets fur, a coat pattern, light, shade and eyes. Limbs that cannot touch
+// a pixel are dropped before its ray starts, so few are left to look at on the way.
+// Lengths are in cat units; x points right, y up and z to the viewer.
 
-// Must match CatActor.Body.
-struct CatBody {
-    float4 frame;        // origin on the ground, pixels per cat unit, facing
-    float4 hipBelly;
-    float4 chestHead;
-    float4 girth;        // hip, belly, chest, tail
-    float4 foreNear[2];  // shoulder, elbow; wrist, paw
-    float4 foreFar[2];
-    float4 hindNear[2];  // hip, knee; hock, toe
-    float4 hindFar[2];
-    float4 tail[5];
-    float4 face;         // yaw, pitch, roll, how far the eyes are open
-    float4 mood;         // left ear, right ear, pupil, tail in front
-    float4 base;         // color, pattern
-    float4 second;       // color, fluff
-    float4 third;        // color, seed
+// Must match CatActor.Look.
+struct CatLook {
+    float4 frame;    // origin on the ground, pixels per cat unit, number of limbs
+    float4 head;     // center of the head, how far the eyes are open
+    float4 forward;  // where the nose points, width of the pupils
+    float4 up;       // top of the head, fluff
+    float4 side;     // left cheek
+    float4 ears;     // how far the right and the left ear are laid back
+    float4 base;     // color, pattern
+    float4 second;   // color
+    float4 third;    // color, seed
     float4 eye;
-    float4 light;        // color, side it comes from
-    float4 rim;          // color, strength
+    float4 light;    // color, side it comes from
+    float4 rim;      // color, strength
 };
+
+// Must match CatActor.Limb.
+struct CatLimb {
+    float4 a;      // start, radius
+    float4 b;      // end, radius
+    float4 style;  // part, place along the part at the start and at the end, seed
+};
+
+// Parts 1 and 2 are the legs.
+constant int catTorso = 0, catTail = 3;
+constant int catMost = 14;
 
 struct CatOut {
     float4 position [[position]];
     float2 p;
 };
 
-vertex CatOut catVertex(uint id [[vertex_id]], constant FrameInfo &info [[buffer(0)]], constant CatBody &cat [[buffer(1)]], const device float4 *box [[buffer(2)]]) {
-    float2 corner = mix(box[0].xy, box[0].zw, float2(id & 1, id >> 1));
+vertex CatOut catVertex(uint id [[vertex_id]], constant FrameInfo &info [[buffer(0)]], constant CatLook &cat [[buffer(1)]], constant float4 &box [[buffer(2)]]) {
     CatOut out;
-    out.position = toClip(corner, info);
-    out.p = float2(corner.x - cat.frame.x, cat.frame.y - corner.y) / cat.frame.z;
-    out.p.x /= cat.frame.w;
+    out.p = mix(box.xy, box.zw, float2(id & 1, id >> 1));
+    out.position = toClip(float2(cat.frame.x + out.p.x * cat.frame.z, cat.frame.y - out.p.y * cat.frame.z), info);
     return out;
 }
 
-// What the limbs around a pixel add up to.
-struct CatClay {
-    float sum;
-    float3 bend;    // direction on the rounded surface and how far along the body
-    float distance;
+// What can be seen from one pixel.
+struct CatNear {
+    int count;
+    int index[catMost];
+    bool head;
+    float3x3 toHead;
+    float3 center;
+    float3x3 ears[2];  // across, along and out of the right and the left ear
 };
 
-static void catLimb(thread CatClay &clay, float2 p, float2 a, float2 b, float ra, float rb, float alongA, float alongB, float soft) {
-    float2 ab = b - a;
-    float t = saturate(dot(p - a, ab) / max(dot(ab, ab), 1e-4)), r = mix(ra, rb, t);
-    float2 away = p - a - ab * t;
-    float d = length(away) - r, w = exp(-d * soft);
-    clay.sum += w;
-    clay.bend += w * float3(away / r, mix(alongA, alongB, t));
+static float catLimbDistance(float3 p, constant CatLimb &limb, thread float &t) {
+    float3 pa = p - limb.a.xyz, ba = limb.b.xyz - limb.a.xyz;
+    t = saturate(dot(pa, ba) / max(dot(ba, ba), 1e-4));
+    return length(pa - ba * t) - mix(limb.a.w, limb.b.w, t);
 }
 
-static void catFinish(thread CatClay &clay, float soft) {
-    clay.distance = -log(max(clay.sum, 1e-9)) / soft;
-    clay.bend /= max(clay.sum, 1e-9);
+static float catBlend(float a, float b, float k) {
+    float h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * 0.25;
 }
 
-static CatClay catClay() { return { 0, 0, 0 }; }
-
-// MARK: Coat
-
-static float3 catStripes(float3 base, float3 dark, float x, float amount) {
-    float line = smoothstep(0.10, 0.62, sin(x)) * amount;
-    return mix(base, dark, line);
-}
-
-// Color of the fur. `along` runs from the hip (0) to the chest (1), `up` from belly to back.
-static float3 catCoat(constant CatBody &cat, float along, float up, float2 p) {
-    int pattern = int(cat.base.w);
-    float seed = cat.third.w;
-    float3 base = cat.base.rgb;
-    float wobble = noise2(float2(along * 5 + seed, up * 2.2)) - 0.5;
-    if (pattern == 1) {
-        // Tabby: dark bands over the back that fade towards a pale belly.
-        base = mix(base, mix(base, cat.third.rgb, 0.65), smoothstep(-0.15, -0.95, up));
-        return catStripes(base, cat.second.rgb, along * 24 + wobble * 3.4 + up * 1.2, smoothstep(-0.55, 0.35, up) * 0.75);
-    }
-    if (pattern == 2) {
-        // Tuxedo: white chest and belly.
-        float white = smoothstep(0.04, -0.12, up + 0.42 - smoothstep(0.62, 1.05, along) * 0.75 + wobble * 0.4);
-        return mix(base, cat.second.rgb, white);
-    }
-    if (pattern == 3) {
-        // Calico: large patches of two colors on white.
-        float a = noise2(float2(along * 2.7 + seed, up * 1.1 + 3)), b = noise2(float2(along * 3.1 + seed + 40, up * 1.2 + 9));
-        base = mix(cat.third.rgb, cat.base.rgb, smoothstep(0.50, 0.56, a) * smoothstep(-0.75, -0.45, up));
-        return mix(base, cat.second.rgb, smoothstep(0.58, 0.64, b) * smoothstep(-0.55, -0.25, up));
-    }
-    if (pattern == 4) { return mix(base, mix(base, cat.second.rgb, 0.32), smoothstep(0.2, 1.0, up)); }
-    // Plain, a little paler below.
-    return mix(base, cat.second.rgb, smoothstep(-0.2, -1.0, up) * 0.35);
-}
-
-static float3 catLegCoat(constant CatBody &cat, float t, float2 p, float seed) {
-    int pattern = int(cat.base.w);
-    // `t` runs from the shoulder (0) to the paw (1).
-    if (pattern == 1) { return catStripes(cat.base.rgb, cat.second.rgb, t * 21 + seed, 0.55 * smoothstep(1.0, 0.7, t)); }
-    if (pattern == 2) { return mix(cat.base.rgb, cat.second.rgb, smoothstep(0.66, 0.74, t)); }
-    if (pattern == 3) { return mix(hash11(seed + cat.third.w) > 0.5 ? cat.base.rgb : cat.second.rgb, cat.third.rgb, smoothstep(0.30, 0.42, t + 0.2 * hash11(seed * 3))); }
-    if (pattern == 4) { return mix(cat.base.rgb, cat.second.rgb, smoothstep(0.35, 0.95, t)); }
-    return cat.base.rgb;
-}
-
-static float3 catTailCoat(constant CatBody &cat, float t) {
-    int pattern = int(cat.base.w);
-    if (pattern == 1) { return mix(catStripes(cat.base.rgb, cat.second.rgb, t * 38, 0.75), cat.second.rgb, smoothstep(0.86, 0.94, t)); }
-    if (pattern == 2) { return mix(cat.base.rgb, cat.second.rgb, smoothstep(0.86, 0.92, t)); }
-    if (pattern == 3) { return mix(cat.second.rgb, cat.base.rgb, smoothstep(0.42, 0.52, t)); }
-    if (pattern == 4) { return mix(mix(cat.base.rgb, cat.second.rgb, 0.4), cat.second.rgb, smoothstep(0.0, 0.5, t)); }
-    return cat.base.rgb;
-}
-
-// Light on a rounded furry surface. `n` lies in the picture plane, the rest points to the viewer.
-static float3 catLight(constant CatBody &cat, float3 color, float2 n, float dim, float fur, float rim = 1) {
-    float r2 = min(dot(n, n), 1.0), z = sqrt(1 - r2);
-    n.x *= sign(cat.frame.w);
-    float3 toLight = normalize(float3(cat.light.w * 0.55, 0.75, 0.55));
-    float direct = dot(float3(n, z), toLight), wrap = saturate(direct * 0.62 + 0.38);
-    float3 lit = color * (0.34 + 0.86 * wrap * wrap) * cat.light.rgb * dim * (1 + fur);
-    // Fur glows along the edge that faces the light.
-    float edge = smoothstep(0.45, 1.0, r2) * saturate(dot(n, toLight.xy) * 1.1 + 0.15);
-    lit += (color * 0.65 + 0.16) * cat.rim.rgb * cat.rim.w * edge * dim * rim;
-    // Sheen of a smooth coat.
-    lit += cat.light.rgb * 0.10 * pow(saturate(dot(float3(n, z), normalize(toLight + float3(0, 0, 1)))), 14.0) * dim;
-    return lit;
+static float catEgg(float3 p, float3 r) {
+    float a = length(p / r), b = length(p / (r * r));
+    return a * (a - 1) / max(b, 1e-3);
 }
 
 // MARK: Head
 
-static float catEllipse(float2 p, float2 r) {
-    float k = length(p / r);
-    return (k - 1) * min(r.x, r.y);
+constant float3 catEyeball = float3(1.24, 0.20, 0.78), catEyeAhead = float3(0.83, 0.0, 0.558);
+constant float3 catEarRoot = float3(-0.30, 1.12, 1.08);
+constant float catEarHeight = 2.25, catHeadSize = 1.16;
+
+// An ear stands on the corner of the skull; laying it back turns it outwards.
+static float3x3 catEarFrame(float side, float back) {
+    float3 along = normalize(float3(-0.12 - 0.7 * back, 1 - 0.25 * back, side * (0.34 + 0.5 * back)));
+    float3 out = float3(0.86 - 0.9 * back, 0.05, side * (0.50 + 0.4 * back));
+    out = normalize(out - along * dot(out, along));
+    return float3x3(cross(along, out), along, out);
 }
 
-// Paints the head into `result`. `q` is measured from its center.
-static float4 catHead(float4 result, float2 q, constant CatBody &cat, float crisp) {
-    const float R = 3.7;
-    float roll = cat.face.z, c = cos(roll), s = sin(roll);
-    q = float2(q.x * c + q.y * s, -q.x * s + q.y * c);
-    if (dot(q, q) > 72) { return result; }
-    float yaw = cat.face.x, pitch = cat.face.y, turned = sin(yaw), front = cos(yaw);
+// Place on an ear: across, up, and out of its hollow side.
+static float3 catOnEar(float3 q, thread const CatNear &near) {
+    int side = q.z > 0;
+    float3 e = (q - float3(catEarRoot.xy, side ? catEarRoot.z : -catEarRoot.z)) * near.ears[side];
+    // Its edges curl forward.
+    e.z -= 0.55 * e.x * e.x - 0.12;
+    return e;
+}
+
+static float catEarDistance(float3 e) {
+    // A triangle with bulging sides and a rounded tip, as thin as a leaf.
+    float edge = dot(float2(abs(e.x), e.y) - float2(1.04, -0.05), float2(0.905, 0.425)) + 0.045 * (e.y - 1.0) * (e.y - 1.0);
+    edge = max(edge, -e.y - 0.6);
+    float2 far = max(float2(edge + 0.10, abs(e.z) - 0.05), 0.0);
+    return (length(far) + min(max(edge + 0.10, abs(e.z) - 0.05), 0.0) - 0.09) * 0.88;
+}
+
+// Skull, cheeks, bridge of the nose, whisker pads, chin and ears. `q` runs to the nose, up, and to the side.
+static float catHeadDistance(float3 q, thread const CatNear &near) {
+    float far = length(q - float3(0, 0.6, 0));
+    if (far > 4.3) { return far - 3.5; }
+    float3 p = float3(q.xy, abs(q.z));
+    // The ears are the only part up there.
+    if (q.y > 2.3) { return catEarDistance(catOnEar(q, near)); }
+    float d = catEgg(p - float3(-0.40, 0.22, 0), float3(1.95, 1.55, 1.72));
+    d = catBlend(d, length((p - float3(0.05, -0.50, 0.82)) * float3(0.92, 1, 1)) - 1.12, 0.7);
+    float3 bridge = float3(1.42, -0.72, 0), pa = p - float3(0.75, 0.42, 0);
+    float t = saturate(dot(pa, bridge) / dot(bridge, bridge));
+    d = catBlend(d, length(pa - bridge * t) - mix(0.88, 0.40, t), 0.45);
+    if (q.x > 0.4) {
+        d = catBlend(d, length(p - float3(1.93, -0.72, 0.31)) - 0.49, 0.22);
+        d = catBlend(d, length(p - float3(1.68, -1.14, 0)) - 0.36, 0.25);
+        // Sockets, with the eyeballs in them.
+        float socket = 0.40 - length(p - float3(1.93, 0.24, 1.16)), h = max(0.35 - abs(d - socket), 0.0) / 0.35;
+        d = max(d, socket) + h * h * 0.0875;
+        d = catBlend(d, length(p - catEyeball) - 0.60, 0.12);
+    }
+    if (q.y < 0.3) { return d; }
+    return catBlend(d, catEarDistance(catOnEar(q, near)), 0.28);
+}
+
+static float3 catOnHead(float3 p, thread const CatNear &near) { return (p - near.center) * near.toHead / catHeadSize; }
+
+// How softly a limb melts into the others.
+static float catMelt(int part) { return part == catTorso ? 1.5 : part == catTail ? 0.7 : 1.1; }
+
+static float catDistance(float3 p, constant CatLimb *limbs, thread const CatNear &near) {
+    float result = 1e3, t;
+    for (int i = 0; i < near.count; i++) {
+        constant CatLimb &limb = limbs[near.index[i]];
+        result = catBlend(result, catLimbDistance(p, limb, t), catMelt(int(limb.style.x)));
+    }
+    return near.head ? catBlend(result, catHeadDistance(catOnHead(p, near), near) * catHeadSize, 0.6) : result;
+}
+
+// MARK: Coat
+
+// Dark bands of uneven width.
+static float catBands(float x, float width) { return smoothstep(-0.05, 0.55, sin(x) + 0.35 * sin(x * 0.47 + 1.3) - 1 + 2 * width); }
+
+// `along` runs from the rump (0) to the neck (1.1), `up` from the belly (-1) to the back (1).
+static float3 catBodyCoat(constant CatLook &cat, float along, float up) {
     int pattern = int(cat.base.w);
-    float fur = (noise2(q * float2(3.1, 2.2) + 7) - 0.5) * 0.30;
-    float3 dark = cat.second.rgb, points = pattern == 4 ? dark : cat.base.rgb;
+    float seed = cat.third.w, wobble = noise2(float2(along * 6 + seed, up * 2.2)) - 0.5;
+    float3 base = cat.base.rgb;
+    if (pattern == 1) {
+        base = mix(base, cat.third.rgb, 0.72 * smoothstep(-0.25, -0.95, up + wobble * 0.3));
+        // Narrow, broken bands that lean back and thin out towards the belly.
+        float bend = noise2(float2(along * 9 + seed, up * 3.1 + 11)) - 0.5, gap = noise2(float2(along * 13 + 4 * seed, up * 4.5));
+        float bands = smoothstep(-0.25, 0.75, sin(along * 47 + up * 2.6 + bend * 3.6 + wobble * 2.4) - 0.10 + 0.30 * up) * smoothstep(0.16, 0.42, gap) * smoothstep(-0.8, -0.1, up);
+        // A dark line runs down the spine.
+        return mix(base, cat.second.rgb, max(bands * 0.68, smoothstep(0.80, 0.99, up) * 0.65));
+    }
+    if (pattern == 2) { return mix(base, cat.second.rgb, smoothstep(0.06, -0.10, up + 0.50 - smoothstep(0.70, 1.1, along) * 0.75 + wobble * 0.45)); }
+    if (pattern == 3) {
+        // Bent coordinates give the patches ragged, rounded outlines.
+        float2 at = float2(along * 3.1, up * 1.1), bend = float2(noise2(at * 2.3 + seed), noise2(at * 2.3 + seed + 20)) * 1.1;
+        float a = noise2(at + bend + seed + 3), b = noise2(at * 1.1 + bend.yx + seed + 40);
+        base = mix(cat.third.rgb, cat.base.rgb, smoothstep(0.46, 0.51, a + wobble * 0.12) * smoothstep(-0.7, -0.4, up));
+        return mix(base, cat.second.rgb, smoothstep(0.55, 0.60, b + wobble * 0.12) * smoothstep(-0.5, -0.2, up));
+    }
+    if (pattern == 4) { return mix(base, mix(base, cat.second.rgb, 0.40), smoothstep(0.1, 1.0, up + wobble * 0.3)); }
+    return mix(base, cat.second.rgb, smoothstep(0.0, -1.0, up) * 0.4);
+}
 
-    // Ears, the far one first.
-    for (int k = 0; k < 2; k++) {
-        float side = (yaw >= 0) == (k == 0) ? 1 : -1, angle = yaw + side * 0.68;
-        float flick = side > 0 ? cat.mood.y : cat.mood.x;
-        float2 foot = float2(sin(angle) * R * 0.80, R * 0.60 + pitch * 0.6);
-        float2 tip = foot + float2(side * 0.75 * front + turned * 0.35 + flick * 1.5 * (front > 0.5 ? side : -1), 3.35 - 0.8 * abs(flick));
-        float width = 1.45 * mix(0.72, 1.0, abs(cos(angle)));
-        CatClay ear = catClay();
-        catLimb(ear, q, foot, tip, width, 0.16, 0, 1, 2.4);
-        catFinish(ear, 2.4);
-        float inside = saturate(0.5 - (ear.distance + fur * 0.4) * crisp);
-        if (inside > 0) {
-            float3 color = pattern == 3 ? (side > 0 ? cat.base.rgb : dark) : points;
-            float3 lit = catLight(cat, color, ear.bend.xy * 0.8, k == 0 ? 0.78 : 1, fur);
-            // The pink inside shows when the ear faces the viewer.
-            float open = saturate(cos(angle) * 1.5) * saturate(1 - length(ear.bend.xy) * 1.35) * smoothstep(0.95, 0.35, ear.bend.z);
-            lit = mix(lit, float3(0.86, 0.52, 0.50) * cat.light.rgb * (0.55 + 0.35 * ear.bend.z), open * 0.8);
-            result = over(float4(lit, 1) * inside, result);
+// `t` runs from the shoulder or hip (0) to the toes (1).
+static float3 catLegCoat(constant CatLook &cat, float t, float seed) {
+    int pattern = int(cat.base.w);
+    float3 base = cat.base.rgb;
+    if (pattern == 1) {
+        float3 color = mix(base, cat.second.rgb, catBands(t * 42 + seed, 0.45) * 0.62 * smoothstep(0.95, 0.75, t));
+        return mix(color, cat.third.rgb, smoothstep(0.82, 0.96, t) * 0.7);
+    }
+    if (pattern == 2) { return mix(base, cat.second.rgb, smoothstep(0.70, 0.76, t)); }
+    if (pattern == 3) { return mix(hash11(seed + cat.third.w) > 0.5 ? base : cat.second.rgb, cat.third.rgb, smoothstep(0.28, 0.36, t + 0.2 * hash11(seed * 3))); }
+    if (pattern == 4) { return mix(base, cat.second.rgb, smoothstep(0.40, 0.90, t)); }
+    return base;
+}
+
+static float3 catTailCoat(constant CatLook &cat, float t) {
+    int pattern = int(cat.base.w);
+    float3 base = cat.base.rgb, dark = cat.second.rgb;
+    if (pattern == 1) { return mix(base, dark, max(catBands(t * 44, 0.5) * 0.78, smoothstep(0.84, 0.92, t))); }
+    if (pattern == 2) { return mix(base, dark, smoothstep(0.88, 0.92, t)); }
+    if (pattern == 3) { return mix(dark, base, smoothstep(0.44, 0.50, t)); }
+    if (pattern == 4) { return mix(base, dark, smoothstep(-0.2, 0.4, t)); }
+    return base;
+}
+
+// `q` runs from the center of the head to the nose, up, and to the side.
+static float3 catHeadCoat(constant CatLook &cat, float3 q) {
+    int pattern = int(cat.base.w);
+    float3 base = cat.base.rgb, dark = cat.second.rgb;
+    float side = abs(q.z), muzzle = smoothstep(1.15, 0.65, length((q - float3(2.0, -0.95, 0)) * float3(0.7, 1.15, 0.9)));
+    if (pattern == 1) {
+        // The M on the forehead, lines from the eyes over the cheeks, pale spectacles and chin.
+        float brow = smoothstep(0.15, 0.75, sin(side * 8.2 + 1.2)) * smoothstep(0.62, 0.95, q.y) * smoothstep(-1.6, -0.2, q.x);
+        float cheek = smoothstep(0.25, 0.8, sin((q.y + q.x * 0.22) * 7.2 + 0.4)) * smoothstep(1.35, 0.8, q.x) * smoothstep(1.0, 1.35, side) * smoothstep(0.55, 0.2, q.y);
+        base = mix(base, dark, max(brow, cheek) * 0.80);
+        float spectacles = smoothstep(0.80, 0.50, length((q.yz - float2(0.26, sign(q.z) * 1.02)) * float2(1.0, 0.85))) * smoothstep(1.1, 1.5, q.x);
+        base = mix(base, cat.third.rgb, 0.32 * spectacles);
+        return mix(base, cat.third.rgb, muzzle * 0.90);
+    }
+    if (pattern == 2) { return mix(base, dark, smoothstep(0.10, -0.10, side - 0.04 - 1.15 * smoothstep(0.15, -1.1, q.y)) * smoothstep(0.0, 0.8, q.x)); }
+    if (pattern == 3) {
+        base = q.z + 0.4 * sin(q.y * 1.9) > 0 ? base : dark;
+        return mix(base, cat.third.rgb, smoothstep(0.12, -0.10, side - 0.10 - 1.4 * smoothstep(0.4, -1.0, q.y)) * smoothstep(-0.2, 0.6, q.x));
+    }
+    if (pattern == 4) { return mix(base, dark, smoothstep(2.3, 0.9, length((q - float3(1.9, -0.25, 0)) * float3(0.9, 1, 1)))); }
+    return mix(base, dark, muzzle * 0.35);
+}
+
+// Paints eyes, nose and mouth. Returns how much of the fur's light the spot keeps.
+static float catFace(thread float3 &color, float3 q, constant CatLook &cat, float crisp) {
+    float side = q.z < 0 ? -1 : 1, open = cat.head.w, z = abs(q.z), keep = 1;
+    if (q.x > 1.1 && z > 0.3) {
+        float3 e = float3(q.x, q.y, z) - catEyeball;
+        float2 at = float2(dot(e, float3(-catEyeAhead.z, 0, catEyeAhead.x)), e.y);
+        // The outer corner is higher than the inner one.
+        at.y -= at.x * 0.14;
+        // On a tiny cat the eyes must not drown in their dark rims.
+        const float small = saturate(4.0 / cat.frame.z - 0.25);
+        const float2 size = float2(0.49, 0.40) * (1 + 0.28 * small);
+        float arc = sqrt(saturate(1 - at.x * at.x / (size.x * size.x)));
+        // The upper lid is flatter than the lower one and does most of the closing.
+        float lids = max(at.y - size.y * arc * mix(-0.80, 1.0, open), -at.y - size.y * arc);
+        float eye = max(lids, abs(at.x) - size.x);
+        float corner = max(abs(at.y + 0.08 - 0.7 * (at.x + 0.50)) - 0.06, abs(at.x + 0.58) - 0.12);
+        color = mix(color, color * 0.10, saturate(0.5 - (min(eye - mix(0.035, 0.09 - 0.05 * small, open), corner) * crisp)) * mix(0.75, 0.90, open));
+        float seen = open > 0.12 ? saturate(0.5 - eye * crisp) : 0;
+        if (seen > 0) {
+            float r = length(at / size.x);
+            float3 iris = cat.eye.rgb * (1 + 0.55 * small) * mix(1.0, 0.45, smoothstep(0.55, 1.0, r));
+            iris = mix(iris, iris * float3(1.05, 0.82, 0.55), smoothstep(0.65, 0.25, r) * 0.7);
+            float slit = length(at / float2(mix(0.10, 0.34, cat.forward.w), 0.40)) - 1;
+            iris *= 1 - 0.97 * saturate(0.5 - slit * 0.25 * crisp);
+            // The lid throws a shadow on the ball.
+            iris *= 0.50 + 0.50 * smoothstep(0.40, 0.08, at.y);
+            iris += 0.75 * saturate(0.5 - (length(at - float2(0.13 * sign(cat.light.w) * side, 0.14)) - 0.065) * crisp);
+            color = mix(color, iris, seen);
+            keep = 1 - 0.8 * seen;
         }
     }
+    if (q.x > 1.9) {
+        bool isDark = int(cat.base.w) == 4 || (int(cat.base.w) == 0 && dot(cat.base.rgb, float3(1)) < 1.6);
+        float nose = max(z * 0.80 - (q.y + 0.66) * 0.62, q.y + 0.34 - 0.10 * z);
+        color = mix(color, isDark ? float3(0.10, 0.075, 0.08) : float3(0.62, 0.35, 0.32), saturate(0.5 - nose * crisp));
+        // A short line down from the nose that parts below the whisker pads.
+        float split = max(z - 0.035, abs(q.y + 0.78) - 0.14), mouth = max(abs(q.y + 0.98 - 0.30 * (z - 0.25) * (z - 0.25) * 4 + 0.05 * z) - 0.035, z - 0.44);
+        color *= 1 - 0.45 * saturate(0.5 - min(split, mouth) * crisp);
+    }
+    return keep;
+}
 
-    // Skull, cheeks and muzzle.
-    float2 muzzle = float2(turned * R * 0.98, -R * 0.32 + pitch * R * 0.75);
-    CatClay skull = catClay();
-    catLimb(skull, q, float2(-0.45, 0.10), float2(0.45, 0.10), R * 0.90, R * 0.90, 0, 0, 2.2);
-    catLimb(skull, q, float2(-1.15 * front - 0.3 * turned, -0.95), float2(1.15 * front + 0.6 * turned, -0.95), R * 0.66, R * 0.66, 0, 0, 2.2);
-    catLimb(skull, q, muzzle * 0.8, muzzle, 1.45, 1.22, 1, 1, 2.2);
-    catFinish(skull, 2.2);
-    float inside = saturate(0.5 - (skull.distance + fur) * crisp);
-    if (inside > 0) {
-        float2 n = clamp(q / R, -1.0, 1.0) * 0.55 + skull.bend.xy * 0.45, f = float2(q.x - turned * R * 0.55, q.y - pitch * R * 0.6);
-        float3 color = cat.base.rgb;
-        if (pattern == 1) {
-            color = catStripes(color, dark, abs(f.x) * 4.2 + 0.3, smoothstep(0.8, 1.7, f.y) * 0.8);
-            color = catStripes(color, dark, f.y * 4.6 + 1.0, smoothstep(1.8, 2.6, abs(f.x)) * smoothstep(1.2, 0.2, f.y) * 0.7);
-            color = mix(color, mix(color, cat.third.rgb, 0.8), smoothstep(1.9, 0.9, length((q - muzzle) * float2(0.8, 1.1))));
-        } else if (pattern == 2) {
-            // A white blaze that widens over the muzzle.
-            color = mix(color, dark, smoothstep(0.25, -0.15, abs(f.x) - 0.22 - 1.5 * smoothstep(0.7, -1.7, f.y)));
-        } else if (pattern == 3) {
-            float split = f.x + 0.5 * sin(f.y * 1.7);
-            color = mix(split > 0 ? cat.base.rgb : dark, cat.third.rgb, smoothstep(0.35, -0.1, abs(f.x) - 0.3 - 1.9 * smoothstep(0.8, -1.4, f.y)));
-        } else if (pattern == 4) {
-            color = mix(color, dark, smoothstep(3.3, 1.0, length((q - muzzle * 0.8) * float2(0.95, 0.85))));
+// MARK: Picture
+
+// What the rays of one pixel share: where to start, and how much light gets there.
+struct CatShared {
+    float front, back;
+    float open, shade;
+    bool isLit;
+    bool showsFace;
+};
+
+static float4 catRay(float2 at, thread CatShared &shared, constant CatLook &cat, constant CatLimb *limbs, thread const CatNear &near) {
+    float crisp = cat.frame.z, fluff = cat.up.w, hair = 0.12 + 0.75 * fluff;
+    // Walk along the ray, remembering where it passed closest: the soft outline needs it.
+    float3 p = float3(at, shared.front);
+    float closest = 1e3, closestZ = p.z;
+    for (int i = 0; i < 24 && p.z > shared.back; i++) {
+        float d = catDistance(p, limbs, near);
+        if (d < closest) { closest = d; closestZ = p.z; }
+        if (d < 0.025) { break; }
+        p.z -= max(d * 0.92, 0.035);
+    }
+    p.z = closestZ;
+    if (closest > hair + 0.4) { return 0; }
+    shared.showsFace = shared.showsFace || closest > 0.03;
+    // The other rays of this pixel end nearby.
+    shared.front = min(shared.front, closestZ + 0.9);
+
+    const float2 h = float2(0.07, -0.07);
+    float3 n = normalize(h.xyy * catDistance(p + h.xyy, limbs, near) + h.yyx * catDistance(p + h.yyx, limbs, near)
+                       + h.yxy * catDistance(p + h.yxy, limbs, near) + h.xxx * catDistance(p + h.xxx, limbs, near));
+    if (closest > 0.03) { n = normalize(float3(n.xy, max(n.z, 0.0) * 0.4)); }
+
+    // Each part nearby gives its color; the closer it is, the more it counts.
+    float3 color = 0, flow = 0, q = 0, body = 0;
+    float total = 1e-6, place = 0, head = 0, hollow = 0, strandSide = 0;
+    for (int k = 0; k < near.count; k++) {
+        constant CatLimb &limb = limbs[near.index[k]];
+        float t, d = catLimbDistance(p, limb, t), w = exp(-max(d, -0.6) * 4);
+        if (w < 0.004) { continue; }
+        int part = int(limb.style.x);
+        float along = mix(limb.style.y, limb.style.z, t);
+        float3 axis = normalize(limb.b.xyz - limb.a.xyz + float3(1e-3, 0, 0)), out = p - mix(limb.a.xyz, limb.b.xyz, t);
+        float3 fur = 0;
+        if (part == catTorso) {
+            float3 top = normalize(float3(0, 1, 0) - axis * axis.y);
+            // The place on the body blends, not the color, so markings run on over its bends.
+            body += w * float3(along, clamp(dot(out, top) / max(length(out), 0.5), -1.0, 1.0), 1);
+        } else if (part == catTail) {
+            fur = catTailCoat(cat, along);
         } else {
-            color = mix(color, cat.second.rgb, 0.25 * smoothstep(1.9, 0.9, length(q - muzzle)));
+            fur = catLegCoat(cat, along, limb.style.w);
+            // The coat of the body flows over the shoulder and the thigh.
+            w *= mix(0.08, 1.0, smoothstep(0.08, 0.42, along));
         }
-        float3 lit = catLight(cat, color, n, 1, fur * 0.7);
-
-        // Eyes sit on the round skull and get narrower as they turn away.
-        float open = cat.face.w;
-        for (int k = 0; k < 2; k++) {
-            float angle = yaw + (k ? 0.47 : -0.47), narrow = cos(angle);
-            if (narrow < 0.30) { continue; }
-            float2 e = q - float2(sin(angle) * R * 0.93, 0.28 + pitch * R * 0.8);
-            float2 size = float2(1.02 * narrow + 0.08, 1.02);
-            if (open > 0.12) {
-                // Almond shape: lids close from above and below.
-                float lids = abs(e.y + 0.04) - size.y * open * sqrt(saturate(1 - pow(e.x / size.x, 2.0)));
-                float eye = max(catEllipse(e, size), lids);
-                lit = mix(lit, lit * 0.16, saturate(0.5 - (eye - 0.15) * crisp));
-                float iris = saturate(0.5 - eye * crisp);
-                float3 color = cat.eye.rgb * (0.72 + 0.5 * smoothstep(0.7, -0.9, e.y)) * (0.75 + 0.25 * cat.light.rgb);
-                float2 gaze = e - float2(turned * 0.12, 0);
-                float pupil = catEllipse(gaze, float2(mix(0.22, 0.82, cat.mood.z) * (0.4 + 0.6 * narrow), 0.86));
-                color = mix(color, float3(0.02, 0.02, 0.03), saturate(0.5 - pupil * crisp));
-                color += 0.95 * saturate(0.5 - (length(e - float2(0.32, 0.38)) - 0.26) * crisp);
-                lit = mix(lit, color, iris);
-            } else {
-                // Closed: a contented curve.
-                float curve = abs(e.y + 0.30 - 0.42 * pow(e.x / size.x, 2.0) * 1.0) - 0.15;
-                lit = mix(lit, lit * 0.2, saturate(0.5 - max(curve, abs(e.x) - size.x) * crisp));
-            }
+        color += fur * w;
+        flow += axis * w;
+        // Hair is combed along the limb and moves with it.
+        place += w * (along * 34 + part * 7);
+        strandSide += w * dot(out, normalize(cross(axis, float3(0.1, 0.2, 1))));
+        total += w;
+    }
+    if (body.z > 0) { color += body.z * catBodyCoat(cat, body.x / body.z, body.y / body.z); }
+    if (near.head) {
+        q = catOnHead(p, near);
+        float w = exp(-clamp(catHeadDistance(q, near), -0.2, 4.0) * 9) * 6;
+        float3 fur = catHeadCoat(cat, q), e = catOnEar(q, near);
+        float ear = smoothstep(0.25, 0.75, e.y) * smoothstep(0.30, 0.12, abs(e.z));
+        if (ear > 0) {
+            float3 back = int(cat.base.w) == 4 ? cat.second.rgb : int(cat.base.w) == 3 ? (q.z > 0 ? cat.base.rgb : cat.second.rgb) : mix(cat.base.rgb, cat.second.rgb, int(cat.base.w) == 1 ? 0.25 : 0.0);
+            // Skin in the hollow, pale hair in front of it, a furry edge around it.
+            float edge = 1 - e.y / catEarHeight - abs(e.x) * 0.88, inside = step(0.0, e.z) * smoothstep(0.03, 0.20, edge);
+            float3 skin = mix(float3(0.50, 0.30, 0.26), cat.base.rgb, 0.30) * (0.55 + 0.45 * smoothstep(0.2, 1.5, e.y));
+            float tuft = smoothstep(0.35, 0.75, noise2(float2(e.x * 9 + e.y * 2, e.y * 1.6 + 5))) * smoothstep(1.3, 0.4, e.y);
+            skin = mix(skin, mix(cat.base.rgb, float3(0.92, 0.87, 0.80), 0.6), tuft * 0.75);
+            fur = mix(fur, mix(back, skin, inside), ear);
+            hollow = inside * ear;
         }
-        // Nose and mouth.
-        float2 nose = q - float2(turned * (R + 1.05), -R * 0.13 + pitch * R * 0.75);
-        float tip = max(abs(nose.x) * 0.95 + nose.y * -0.75 - 0.30, nose.y - 0.24);
-        lit = mix(lit, (pattern == 0 || pattern == 4 ? float3(0.30, 0.20, 0.20) : float3(0.88, 0.46, 0.46)) * cat.light.rgb, saturate(0.5 - tip * crisp));
-        float2 mouth = q - float2(turned * (R + 0.65), -R * 0.40 + pitch * R * 0.75);
-        float smile = max(abs(mouth.y - 0.30 * abs(mouth.x) + 0.05) - 0.09, abs(mouth.x) - 0.85 * (0.4 + 0.6 * front));
-        lit = mix(lit, lit * 0.35, saturate(0.5 - smile * crisp) * 0.8);
-        result = over(float4(lit, 1) * inside, result);
+        color += fur * w;
+        head = w;
+        total += w;
+        // Hair on the face grows away from the nose.
+        place += w * length(q - float3(2.4, -0.4, 0)) * 3.2;
+        strandSide += w * atan2(q.y + 0.3, abs(q.z) + 0.2) * 2.4;
+        flow += w * normalize(near.toHead * (q - float3(2.4, -0.4, 0)));
     }
+    color /= total;
+    place /= total;
+    strandSide /= total;
+    head /= total;
+    shared.showsFace = shared.showsFace || head > 0.4;
 
-    // Whiskers.
-    float2 w = q - muzzle;
-    for (int side = -1; side <= 1; side += 2) {
-        float reach = side * front + turned * 0.35;
-        if (side * front + turned < -0.2 && abs(turned) > 0.6) { continue; }
-        for (int k = -1; k <= 1; k++) {
-            float along = w.x * sign(reach + 1e-3), t = saturate(along / (5.2 * (0.45 + 0.55 * abs(reach))));
-            float line = abs(w.y - k * (0.22 + 0.42 * along) + 0.16 * along * along * 0.3) - 0.04;
-            float hair = saturate(0.75 - line * crisp) * step(0.9, along) * step(t, 0.999) * (1 - 0.6 * t);
-            result = over(float4(mix(cat.light.rgb, float3(1), 0.4), 1) * hair * 0.40, result);
-        }
-    }
-    return result;
-}
-
-// MARK: Body
-
-// One leg: three bones and a paw with toes. Its upper end melts into the body behind it.
-static float4 catLeg(float4 result, float2 p, constant float4 *bones, float3 thick, constant CatBody &cat, float dim, float seed, float crisp, float onBody) {
-    CatClay leg = catClay();
-    catLimb(leg, p, bones[0].xy, bones[0].zw, thick.x, thick.y, 0.0, 0.4, 2.6);
-    catLimb(leg, p, bones[0].zw, bones[1].xy, thick.y, thick.z, 0.4, 0.75, 2.6);
-    catLimb(leg, p, bones[1].xy, bones[1].zw + float2(0, 0.80), thick.z, 0.84, 0.75, 0.92, 2.6);
-    catLimb(leg, p, bones[1].zw + float2(0, 0.80), bones[1].zw + float2(0.75, 0.72), 0.86, 0.74, 0.95, 1.0, 2.6);
-    catFinish(leg, 2.6);
-    float fur = (noise2(p * float2(4.2, 1.7) + seed) - 0.5) * 0.28;
-    float melt = onBody * smoothstep(0.42, 0.12, leg.bend.z);
-    float inside = saturate(0.5 - (leg.distance + fur * 0.35) * crisp) * mix(1.0, smoothstep(0.0, -1.3, leg.distance), melt);
-    if (inside <= 0) { return result; }
-    float3 lit = catLight(cat, catLegCoat(cat, leg.bend.z, p, seed), leg.bend.xy * (1 - 0.45 * melt), dim, fur, 1 - 0.85 * onBody);
-    // Lines between the toes.
-    float2 toe = p - bones[1].zw;
-    float gap = min(abs(toe.x - 0.62), abs(toe.x - 1.12)) - 0.06;
-    lit *= 1 - 0.45 * saturate(0.6 - max(gap, toe.y - 0.62) * crisp) * step(0.0, toe.x);
-    return over(float4(lit, 1) * inside, result);
-}
-
-static float4 catTail(float4 result, float2 p, constant CatBody &cat, float crisp, float dim) {
-    CatClay tail = catClay();
-    float girth = cat.girth.w;
-    for (int k = 0; k < 9; k++) {
-        float2 a = k % 2 ? cat.tail[k / 2].zw : cat.tail[k / 2].xy, b = k % 2 ? cat.tail[k / 2 + 1].xy : cat.tail[k / 2].zw;
-        float t = float(k) / 9;
-        catLimb(tail, p, a, b, girth * (1.0 - 0.25 * t), girth * (1.0 - 0.25 * (t + 0.11)), t, t + 0.111, 3.0);
-    }
-    catFinish(tail, 3.0);
-    float fur = (noise2(p * float2(3.4, 2.1)) - 0.5) * (0.35 + cat.second.w);
-    float inside = saturate(0.5 - (tail.distance + fur * (0.15 + 0.7 * cat.second.w)) * crisp);
-    if (inside <= 0) { return result; }
-    return over(float4(catLight(cat, catTailCoat(cat, tail.bend.z), tail.bend.xy, dim, fur), 1) * inside, result);
-}
-
-fragment float4 catFragment(CatOut in [[stage_in]], constant CatBody &cat [[buffer(1)]]) {
-    float2 p = in.p;
-    float crisp = cat.frame.z;
-    float4 result = 0;
-    const float3 fore = float3(1.60, 1.05, 0.78), hind = float3(2.60, 1.42, 0.76);
-    result = catLeg(result, p, cat.hindFar, hind, cat, 0.58, 3, crisp, 0);
-    result = catLeg(result, p, cat.foreFar, fore, cat, 0.58, 1, crisp, 0);
-    bool isFront = cat.mood.w > 0.5;
-    if (!isFront) { result = catTail(result, p, cat, crisp, 0.92); }
-
-    float2 hip = cat.hipBelly.xy, belly = cat.hipBelly.zw, chest = cat.chestHead.xy, head = cat.chestHead.zw;
-    CatClay body = catClay();
-    catLimb(body, p, hip, belly, cat.girth.x, cat.girth.y, 0, 0.5, 1.5);
-    catLimb(body, p, belly, chest, cat.girth.y, cat.girth.z, 0.5, 0.92, 1.5);
-    catLimb(body, p, chest, mix(chest, head, 0.75), cat.girth.z * 0.86, 2.35, 0.95, 1.12, 1.5);
-    catFinish(body, 1.5);
-    // Hair grows along the back and moves with it.
-    float2 spine = normalize(chest - hip), side = float2(-spine.y, spine.x);
-    float strand = noise2(float2(dot(p - hip, spine) * 3.4 + dot(p - hip, side) * 0.8, dot(p - hip, side) * 1.4) + 60) - 0.5;
-    float fur = strand * (0.26 + cat.second.w * 0.8);
-    float inside = saturate(0.5 - (body.distance + fur * (0.25 + 0.6 * cat.second.w)) * crisp);
-    if (inside > 0) {
-        // The surface normal turns with the spine, so "up" is always the back of the cat.
-        float2 n = body.bend.xy;
-        float up = dot(n, side);
-        float3 lit = catLight(cat, catCoat(cat, body.bend.z, up, p), n, 1, fur * 0.8);
-        // Soft shade behind the shoulder and in front of the thigh.
-        float shoulder = length((p - cat.foreNear[0].xy) * float2(1, 0.8)), thigh = length(p - mix(cat.hindNear[0].xy, cat.hindNear[0].zw, 0.4));
-        lit *= 1 - 0.16 * smoothstep(0.7, 0.0, abs(shoulder - 2.7)) - 0.20 * smoothstep(0.8, 0.0, abs(thigh - 3.3));
-        result = over(float4(lit, 1) * inside, result);
-    }
-    result = catLeg(result, p, cat.hindNear, hind, cat, 1, 4, crisp, inside);
-    result = catLeg(result, p, cat.foreNear, fore, cat, 1, 2, crisp, inside);
-    if (isFront) { result = catTail(result, p, cat, crisp, 1); }
-    return catHead(result, p - head, cat, crisp);
-}
-
-// MARK: Yarn
-
-// Must match CatToys.Yarn.
-struct CatYarn {
-    float4 place;  // x, y, radius, angle
-    float4 color;
-    float4 light;
-};
-
-struct CatYarnOut {
-    float4 position [[position]];
-    float2 local;
-};
-
-vertex CatYarnOut catYarnVertex(uint id [[vertex_id]], constant FrameInfo &info [[buffer(0)]], constant CatYarn &ball [[buffer(1)]]) {
-    CatYarnOut out;
-    out.local = (float2(id & 1, id >> 1) * 2 - 1) * (1 + 1 / ball.place.z);
-    out.position = toClip(ball.place.xy + out.local * ball.place.z, info);
-    return out;
-}
-
-// A ball wound from many turns of wool that roll with it.
-fragment float4 catYarnFragment(CatYarnOut in [[stage_in]], constant CatYarn &ball [[buffer(1)]]) {
-    float r2 = dot(in.local, in.local), cut = saturate((1 - sqrt(r2)) * ball.place.z + 0.5);
+    float strand = noise2(float2(place * 0.45 + strandSide * 0.6, strandSide * 3.4 + 30)) * 0.55 + noise2(float2(place * 1.1, strandSide * 7.5 + 70)) * 0.45 - 0.5;
+    // Inside the body it is solid; only the hair along the outline is frayed.
+    float cut = closest < 0.03 ? 1 : saturate(0.75 - (closest - (strand + 0.35) * hair * (1 - 0.8 * head)) * crisp);
     if (cut <= 0) { return 0; }
-    float3 n = float3(in.local, sqrt(saturate(1 - r2)));
-    float c = cos(ball.place.w), s = sin(ball.place.w);
-    float3 m = float3(n.x * c + n.y * s, -n.x * s + n.y * c, n.z);
-    // Three windings at different tilts, one on top of the other.
-    float strand = 0;
-    const float3 axes[3] = { float3(0.80, 0.55, 0.24), float3(-0.50, 0.75, 0.43), float3(0.15, -0.40, 0.90) };
-    for (int k = 0; k < 3; k++) {
-        float latitude = dot(m, axes[k]);
-        float wound = 0.5 + 0.5 * cos(latitude * 24 + k);
-        if (k == 0 || abs(dot(m, axes[(k + 1) % 3])) < 0.46) { strand = wound; }
+
+    float keep = head > 0.5 ? catFace(color, q, cat, crisp * 1.6) : 1;
+    float3 painted = color;
+    // Tufts lean this way and that, which breaks up the light.
+    n = normalize(n + flow / total * strand * mix(0.34, 0.16, head) * keep);
+    color *= 1 + strand * mix(0.46, 0.34, head) * keep;
+
+    float3 toLight = normalize(float3(cat.light.w * 0.45, 0.72, 0.62));
+    float direct = saturate(dot(n, toLight) * 0.72 + 0.28), reach = mix(1.1, 0.5, head);
+    if (!shared.isLit) {
+        shared.isLit = true;
+        shared.open = saturate(0.32 + catDistance(p + n * reach, limbs, near) / reach * 0.70);
+        shared.shade = saturate(0.30 + catDistance(p + n * 0.25 + toLight * reach * 1.3, limbs, near) / reach * 0.62);
     }
-    float light = saturate(dot(n, normalize(float3(ball.light.w * 0.5, -0.75, 0.6))) * 0.6 + 0.45);
-    float3 color = ball.color.rgb * (0.45 + 0.75 * light) * (0.62 + 0.5 * strand) * ball.light.rgb;
-    return float4(color + 0.10 * strand * light, 1) * cut;
+    float open = shared.open, shade = shared.shade;
+    float sky = 0.5 + 0.5 * n.y, ground = saturate(1 - p.y / 5) * saturate(-n.y + 0.3);
+    float3 lit = color * cat.light.rgb * (direct * direct * shade * 1.10 + (0.22 + 0.30 * sky) * open);
+    lit += color * cat.rim.rgb * 0.12 * ground * open;
+    // Light shines through the hair along the outline and through thin ears.
+    float edge = pow(1 - saturate(n.z), 3.0), toward = saturate(dot(n.xy, toLight.xy) * 1.1 + 0.2);
+    lit += (color * 0.80 + 0.04) * cat.rim.rgb * cat.rim.w * edge * toward * (0.35 + 0.65 * shade) * mix(0.80, 0.50, head);
+    lit += cat.light.rgb * 0.05 * pow(saturate(dot(n, normalize(toLight + float3(0, 0, 1)))), 12.0) * open * (1 + 2 * strand);
+    lit += color * cat.rim.rgb * hollow * 0.16;
+    // Eyes are wet and have their own shade.
+    lit = mix(painted * (0.40 + 0.60 * cat.light.rgb), lit, keep);
+    return float4(saturate(lit), 1) * cut;
+}
+
+fragment float4 catFragment(CatOut in [[stage_in]], constant CatLook &cat [[buffer(1)]], constant CatLimb *limbs [[buffer(2)]]) {
+    float hair = 0.12 + 0.75 * cat.up.w, front = -1e3, back = 1e3;
+    CatNear near;
+    near.count = 0;
+    for (int i = 0; i < int(cat.frame.w) && near.count < catMost; i++) {
+        float2 a = limbs[i].a.xy, ba = limbs[i].b.xy - a;
+        float t = saturate(dot(in.p - a, ba) / max(dot(ba, ba), 1e-4)), thick = max(limbs[i].a.w, limbs[i].b.w);
+        float reach = int(limbs[i].style.x) == catTorso ? 0.9 : 0.6;
+        if (length(in.p - a - ba * t) - max(mix(limbs[i].a.w, limbs[i].b.w, t), thick * 0.55) < reach + hair) {
+            near.index[near.count++] = i;
+            front = max(front, max(limbs[i].a.z, limbs[i].b.z) + thick + 0.4);
+            back = min(back, min(limbs[i].a.z, limbs[i].b.z) - thick - 0.4);
+        }
+    }
+    near.center = cat.head.xyz;
+    near.toHead = float3x3(cat.forward.xyz, cat.up.xyz, cat.side.xyz);
+    near.head = length(in.p - near.center.xy - cat.up.xy * 0.5) < 4.2;
+    if (near.head) {
+        near.ears[0] = catEarFrame(-1, cat.ears.x);
+        near.ears[1] = catEarFrame(1, cat.ears.y);
+        front = max(front, near.center.z + 3.5);
+        back = min(back, near.center.z - 3.0);
+    }
+    if (near.count == 0 && !near.head) { return 0; }
+
+    CatShared shared = { front, back, 1, 1, false, false };
+    float4 first = catRay(in.p, shared, cat, limbs, near);
+    if (!near.head || !shared.showsFace) { return first; }
+    // The face is small and full of detail, so its pixels get four rays.
+    float quarter = 0.25 / cat.frame.z;
+    float4 sum = first;
+    const float2 around[3] = { float2(1.2, 0.5), float2(-1.0, 0.9), float2(-0.2, -1.3) };
+    for (int i = 0; i < 3; i++) {
+        sum += catRay(in.p + around[i] * quarter, shared, cat, limbs, near);
+    }
+    return sum * 0.25;
 }
