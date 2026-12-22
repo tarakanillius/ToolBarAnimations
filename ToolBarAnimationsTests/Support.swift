@@ -53,7 +53,18 @@ final class Stage {
     /// Pixels as blue, green, red, alpha. Returns nil when the GPU reports an error.
     @discardableResult
     func draw(_ content: (Frame) -> Void) -> [SIMD4<UInt8>]? {
-        let commands = GPU.shared.batch { $0.draw(into: texture, info: info, content) }
+        read(GPU.shared.batch { $0.draw(into: texture, info: info, content) })
+    }
+
+    /// Draws the same frame into every row of the picture.
+    func drawRows(_ rows: Int, of layout: Layout, _ content: (Frame) -> Void) -> [SIMD4<UInt8>]? {
+        var info = info
+        info.size = SIMD2(layout.width, layout.height)
+        info.time = 0.25
+        return read(GPU.shared.batch { $0.paint(texture) { pass in for row in 0..<rows { pass.draw(row: row, info: info, content) } } })
+    }
+
+    private func read(_ commands: MTLCommandBuffer) -> [SIMD4<UInt8>]? {
         commands.waitUntilCompleted()
         guard commands.error == nil else { return nil }
         var pixels = [SIMD4<UInt8>](repeating: .zero, count: texture.width * texture.height)

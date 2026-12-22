@@ -51,11 +51,11 @@ vertex FirefliesLightOut firefliesLitVertex(uint id [[vertex_id]], uint instance
 }
 
 // Lights up bark, moss and boughs around a firefly.
-fragment float4 firefliesLitFragment(FirefliesLightOut in [[stage_in]], texture2d<float> relief [[texture(0)]]) {
+fragment float4 firefliesLitFragment(FirefliesLightOut in [[stage_in]], texture2d<float> relief [[texture(0)]], constant FrameInfo &info [[buffer(0)]]) {
     float r = dot(in.local, in.local);
     if (r >= 1) { return 0; }
     float fade = (1 - r) * (1 - r) / (1 + 7 * r);
-    return float4(relief.read(uint2(in.position.xy)).rgb * in.color.rgb * fade * 2.6, 0);
+    return float4(relief.read(uint2(pixelAt(in.position, info))).rgb * in.color.rgb * fade * 2.6, 0);
 }
 
 vertex FirefliesLightOut firefliesGlowVertex(uint id [[vertex_id]], uint instance [[instance_id]], constant FrameInfo &info [[buffer(0)]], const device FirefliesLight *lights [[buffer(2)]]) {

@@ -207,13 +207,13 @@ static FirefliesSurface firefliesPaint(float2 pixel, constant FrameInfo &info, c
 // Painted once, so there is time for four samples per pixel.
 fragment float4 firefliesScenery(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant FirefliesForest &u [[buffer(1)]]) {
     float3 color = 0;
-    for (int k = 0; k < 4; k++) { color += firefliesPaint(in.position.xy + float2(k & 1, k >> 1) * 0.5 - 0.25, info, u).color; }
-    return dithered(float4(color / 4, 1), in.position.xy);
+    for (int k = 0; k < 4; k++) { color += firefliesPaint(pixelAt(in.position, info) + float2(k & 1, k >> 1) * 0.5 - 0.25, info, u).color; }
+    return dithered(float4(color / 4, 1), pixelAt(in.position, info));
 }
 
 fragment float4 firefliesRelief(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant FirefliesForest &u [[buffer(1)]]) {
     float3 relief = 0;
-    for (int k = 0; k < 4; k++) { relief += firefliesPaint(in.position.xy + float2(k & 1, k >> 1) * 0.5 - 0.25, info, u).relief; }
+    for (int k = 0; k < 4; k++) { relief += firefliesPaint(pixelAt(in.position, info) + float2(k & 1, k >> 1) * 0.5 - 0.25, info, u).relief; }
     return float4(relief / 4, 1);
 }
 
@@ -222,7 +222,7 @@ fragment float4 firefliesNight(FullOut in [[stage_in]], constant FrameInfo &info
                                texture2d<float> scenery [[texture(0)]]) {
     constexpr sampler smooth(filter::linear, coord::pixel);
     float unit = info.size.y / 39;
-    float2 at = in.position.xy, q = float2(at.x, info.size.y - at.y) / unit;
+    float2 at = pixelAt(in.position, info), q = float2(at.x, info.size.y - at.y) / unit;
     float y = q.y / 39;
     if (q.y < u.pond) {
         float wave = noise2(float2(q.x * 0.11 + info.time * 0.10, q.y * 1.8 - info.time * 0.3)) - 0.5;

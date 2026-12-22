@@ -4,9 +4,9 @@ sequenceDiagram
     participant S as Scene
     participant G as GPU
     participant W as Window server
-    loop 15 times a second, 30 with sound
+    loop 5 times a second, 30 with sound
         E->>P: prepare the next frames
-        loop about 8 frames
+        loop about 24 frames
             P->>S: step, then draw
             S->>G: shapes, sprites, shaders
         end

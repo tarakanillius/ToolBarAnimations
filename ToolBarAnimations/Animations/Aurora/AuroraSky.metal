@@ -15,7 +15,7 @@ static float3 auroraStars(float2 p, float cell, float chance, float size, float 
 
 fragment float4 auroraSky(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                           constant AuroraUniforms &u [[buffer(1)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     if (auroraHidden(p.x, info)) { return 0; }
     float unit = info.scale, line = u.horizon;
     bool mirrored = u.water > 0 && p.y > line;
@@ -131,7 +131,7 @@ fragment float4 auroraCurtainFragment(AuroraCurtainOut in [[stage_in]], constant
     float s = in.along, up = in.up, fade = 1;
     if (in.energy < 0.025 || auroraHidden(in.position.x, info)) { return 0; }
     if (in.mirror > 0) {
-        float depth = (in.position.y - u.horizon) / info.scale;
+        float depth = (pixelAt(in.position, info).y - u.horizon) / info.scale;
         if (depth < 0) { return 0; }
         float wobble = noise2(float2(in.position.x / (13 * info.scale), depth * 1.3 - u.rays * 0.7)) - 0.5;
         s += wobble * (1.5 + depth);

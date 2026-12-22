@@ -48,7 +48,7 @@ static float2 lavaPlates(float2 p) {
 // Cooling crust that drifts on glowing rock.
 fragment float4 lavaMolten(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                            constant LavaFlowUniforms &u [[buffer(1)]], const device float *data [[buffer(2)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     if (p.x > info.notch.x + 24 && p.x < info.notch.y - 24) { return 0; }
     float2 q = p / info.size.y;
     float drift = u.clock * 0.045;
@@ -89,7 +89,7 @@ fragment float4 lavaMolten(FullOut in [[stage_in]], constant FrameInfo &info [[b
 // Dyes curling through still water, lit from above.
 fragment float4 lavaInk(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                         constant LavaFlowUniforms &u [[buffer(1)]], const device float *data [[buffer(2)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     if (p.x > info.notch.x + 24 && p.x < info.notch.y - 24) { return 0; }
     float2 q = p / info.size.y, away = q - float2(u.touch.x / info.size.y, 0.55);
     // The pointer parts the ink, or gathers it.

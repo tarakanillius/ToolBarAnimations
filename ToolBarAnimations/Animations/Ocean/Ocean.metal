@@ -203,7 +203,7 @@ static float oceanBeam(float2 p, float h, constant OceanUniforms &u) {
 // Sky, and the open sea up to the horizon.
 fragment float4 oceanBack(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                           constant OceanUniforms &u [[buffer(1)]], const device float *ripples [[buffer(2)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     if (p.x > info.notch.x + 24 && p.x < info.notch.y - 24) { return 0; }
     float h = info.size.y, horizon = h * 0.46;
     if (p.y > oceanRest(1, h) + h * 0.14 * u.height + 6) { return float4(u.deep.rgb, 1); }
@@ -241,7 +241,7 @@ fragment float4 oceanBack(FullOut in [[stage_in]], constant FrameInfo &info [[bu
 // The waves in front of the boat.
 fragment float4 oceanFront(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                            constant OceanUniforms &u [[buffer(1)]], const device float *ripples [[buffer(2)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     float h = info.size.y;
     if (p.y < oceanRest(1, h) - h * 0.2 * u.height - 14) { return 0; }
     if (p.x > info.notch.x + 24 && p.x < info.notch.y - 24) { return 0; }

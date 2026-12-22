@@ -24,6 +24,23 @@ final class SceneTests: XCTestCase {
         }
     }
 
+    /// Frames share pictures, so a shader must not depend on where in the picture it draws.
+    func testEveryThemeLooksTheSameInEveryRow() throws {
+        let layout = Layout.test(600), rows = ScenePlayer.rows
+        let sheet = Stage(.test(600, layout.height * Float(rows)))
+        for kind in Catalog.all {
+            for theme in kind.themeNames.indices {
+                let scene = kind.make(kind.themeSettings(theme), layout)
+                for _ in 0..<30 { scene.step(1 / 120, SceneInput()) }
+                let pixels = try XCTUnwrap(sheet.drawRows(rows, of: layout, scene.draw)), count = pixels.count / rows
+                let offs = zip(pixels.prefix(count), pixels.suffix(count)).map { a, b in (0..<4).map { abs(Int(a[$0]) - Int(b[$0])) }.max()! }
+                // The GPU rounds the edge of a turned sprite differently here and there.
+                let wrong = offs.count { $0 > 3 }
+                XCTAssertLessThan(wrong, count / 400, "\(kind.id), \(kind.themeNames[theme]): off by up to \(offs.max()!)")
+            }
+        }
+    }
+
     func testScenesMove() throws {
         for kind in Catalog.all {
             let stage = Stage(.test()), scene = kind.make(kind.defaults, stage.layout)

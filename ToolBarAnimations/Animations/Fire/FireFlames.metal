@@ -23,7 +23,7 @@ static float fireTileLayers(float2 p, float seed, int layers, bool ridged) {
 }
 
 fragment float4 fireNoiseBake(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]]) {
-    float2 p = in.position.xy / info.size * 8;
+    float2 p = pixelAt(in.position, info) / info.size * 8;
     return float4(fireTileLayers(p, 3, 6, false), fireTileLayers(p, 57, 6, false), fireTileLayers(p, 101, 6, true), fireTileLayers(p, 163, 2, false) * 1.3);
 }
 
@@ -55,7 +55,7 @@ static float3 fireFlameColor(float heat, constant FireUniforms &u) {
 
 fragment float4 fireFlames(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                            constant FireUniforms &u [[buffer(1)]], texture2d<float> noise [[texture(0)]]) {
-    float2 p = in.position.xy, q = p / info.scale;
+    float2 p = pixelAt(in.position, info), q = p / info.scale;
     if (fireHidden(p.x, info)) { return 0; }
     float high = u.bed - q.y;
     float vigor = fireVigor(q.x, u), light = fireLight(q.x, vigor, u);

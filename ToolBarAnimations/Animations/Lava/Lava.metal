@@ -105,7 +105,7 @@ static float3 lavaLiquid(float2 p, constant FrameInfo &info, constant LavaUnifor
 
 fragment float4 lavaWax(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                         constant LavaUniforms &u [[buffer(1)]], const device float *data [[buffer(2)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     if (lavaIsHidden(p, info)) { return 0; }
     float level = p.y / info.size.y;
     LavaField field = lavaField(p, info, u, data);
@@ -158,7 +158,7 @@ static float3 lavaRoom(float3 r, constant LavaUniforms &u, float shift) {
 
 fragment float4 lavaChrome(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                            constant LavaUniforms &u [[buffer(1)]], const device float *data [[buffer(2)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     if (lavaIsHidden(p, info)) { return 0; }
     float2 q = p / info.size.y;
     LavaField field = lavaField(p, info, u, data);
@@ -199,7 +199,7 @@ static float3 lavaFilm(float thickness) {
 
 fragment float4 lavaBubbles(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                             constant LavaUniforms &u [[buffer(1)]], const device float *data [[buffer(2)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     if (lavaIsHidden(p, info)) { return 0; }
     float2 q = p / info.size.y;
     LavaField field = lavaField(p, info, u, data);

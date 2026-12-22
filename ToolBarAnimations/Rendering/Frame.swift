@@ -14,6 +14,8 @@ struct FrameInfo {
     var scale: Float
     /// Seconds since the scene started. Restarts from 0 every two hours to stay precise.
     var time: Float
+    /// Where the frame starts in a picture that holds several. Set by `Pass`.
+    var top: Float = 0
 }
 
 /// One frame being drawn. Things drawn later cover things drawn earlier.

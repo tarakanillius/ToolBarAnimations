@@ -10,11 +10,15 @@ struct FrameInfo {
     float2 notch;
     float scale;
     float time;
+    float top;  // where this frame starts in the picture it shares with others
 };
 
 struct FullOut {
-    float4 position [[position]];  // .xy is the pixel, y pointing down
+    float4 position [[position]];
 };
+
+// The pixel a fragment belongs to. Never use its position directly: frames share pictures.
+inline float2 pixelAt(float4 position, constant FrameInfo &info) { return float2(position.x, position.y - info.top); }
 
 // Pixel position to clip space.
 inline float4 toClip(float2 p, constant FrameInfo &info) {

@@ -12,7 +12,8 @@ protocol SceneHost: AnyObject {
 /// Keeps every visible scene supplied with frames.
 ///
 /// The app wakes a few times a second, prepares the frames until the next wake-up and sleeps
-/// again. Scenes that follow sound wake more often, to stay close to the music.
+/// again. Waking costs more than drawing, so it does that rarely, and more often only while
+/// something has to answer quickly: the pointer near the menu bar, an open panel, or music.
 @MainActor
 @Observable
 final class Engine: NSObject {
@@ -33,6 +34,8 @@ final class Engine: NSObject {
     @ObservationIgnored private var displayRate = 60
     @ObservationIgnored private var previews: [ObjectIdentifier: ScenePlayer] = [:]
     @ObservationIgnored private var isPanelOpen = false
+    @ObservationIgnored private var isPointerNear = false
+    @ObservationIgnored private var ticksPerSecond = 0
     /// Menu bars that can currently be seen.
     @ObservationIgnored var bars: () -> [any SceneHost] = { [] }
 
@@ -80,6 +83,7 @@ final class Engine: NSObject {
         displayRate = view.window?.screen?.maximumFramesPerSecond ?? 60
         link = view.displayLink(target: self, selector: #selector(tick))
         link?.add(to: .main, forMode: .common)
+        ticksPerSecond = 0
         applyTickRate()
         wake()
     }
@@ -119,13 +123,16 @@ final class Engine: NSObject {
         ProcessInfo.processInfo.isLowPowerModeEnabled ? 30 : min(store.frameRate.rawValue, displayRate)
     }
 
-    private var ticksPerSecond: Int {
-        usesAudio || (isPanelOpen && previewsUseAudio) ? 30 : 15
+    private var neededTicksPerSecond: Int {
+        if usesAudio || (isPanelOpen && previewsUseAudio) { return 30 }
+        return isPanelOpen || isPointerNear ? 15 : 5
     }
 
     private var previewsUseAudio: Bool { previews.values.contains { $0.kind.map { $0.traits($0.defaults).usesAudio } ?? false } }
 
     private func applyTickRate() {
+        guard ticksPerSecond != neededTicksPerSecond, link != nil else { return }
+        ticksPerSecond = neededTicksPerSecond
         let rate = Float(ticksPerSecond)
         link?.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
     }
@@ -151,7 +158,16 @@ final class Engine: NSObject {
         ring.armWake()
     }
 
+    /// Speeds up before the pointer arrives, so scenes answer it at once.
+    private func followPointer(_ mouse: CGPoint) {
+        let screen = NSScreen.screens.first { $0.frame.insetBy(dx: -1, dy: -1).contains(mouse) }
+        isPointerNear = screen.map { mouse.y > $0.frame.maxY - 260 } ?? false
+        applyTickRate()
+    }
+
     @objc private func tick(_ link: CADisplayLink) {
+        let mouse = NSEvent.mouseLocation
+        followPointer(mouse)
         let interval = 1 / Double(ticksPerSecond)
         let listens = usesAudio, showsSound = listens || (isPanelOpen && previewsUseAudio)
         let isLive = isPlaying && listens && ring.isLoud(within: 0.2)
@@ -170,9 +186,11 @@ final class Engine: NSObject {
 
         var input = SceneInput(pointer: nil, signal: isLive || useDemo ? analyzer : nil, signalID: signalID)
         // Sound should be shown at once; everything else gets a buffer against hiccups.
-        let margin = listens ? 0.012 : 0.033
-        let now = link.targetTimestamp, bars = isPlaying ? bars() : []
-        let mouse = NSEvent.mouseLocation
+        let margin = listens ? 0.025 : ticksPerSecond > 5 ? 0.045 : 0.06
+        // Start at the next refresh. The link's own target is a whole tick away, which would only add delay.
+        let refresh = max(link.duration, 0.001), late = max(0, CACurrentMediaTime() - link.timestamp)
+        let now = link.timestamp + (late / refresh).rounded(.up) * refresh
+        let bars = isPlaying ? bars() : []
         if !bars.isEmpty || !previews.isEmpty {
             GPU.shared.batch { batch in
                 for bar in bars {

@@ -35,7 +35,7 @@ static float3 rainScene(float2 p, float level, float2 size, constant RainUniform
 // Sky and distance above, and the same again mirrored in the wet ground.
 fragment float4 rainBack(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant RainUniforms &u [[buffer(1)]],
                          texture2d_array<float> picture [[texture(0)]]) {
-    float2 p = in.position.xy, size = info.size;
+    float2 p = pixelAt(in.position, info), size = info.size;
     if (p.x > info.notch.x + 24 && p.x < info.notch.y - 24) { return 0; }
     float h = size.y;
     float3 color;

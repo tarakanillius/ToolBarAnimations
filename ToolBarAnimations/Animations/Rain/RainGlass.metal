@@ -47,7 +47,7 @@ static float rainWiped(float2 p, constant RainGlassUniforms &u, const device flo
 // was wiped, or a drop ran down, it is clear.
 fragment float4 rainGlass(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant RainGlassUniforms &u [[buffer(1)]],
                           const device float *wiped [[buffer(2)]], texture2d_array<float> picture [[texture(0)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     if (p.x > info.notch.x + 24 && p.x < info.notch.y - 24) { return 0; }
     float clear = saturate(rainWiped(p, u, wiped));
     float veil = u.fog * (1 - clear) * (0.75 + 0.35 * noise2(p / info.size.y * 1.7));
@@ -111,7 +111,7 @@ fragment float4 rainBeadFragment(RainBeadOut in [[stage_in]], constant FrameInfo
     if (inside <= 0) { return float4(0, 0, 0, saturate(1 - (away - 1) * in.style.x * 0.6) * 0.18); }
     float steep = away * away;
     float2 n = d * (0.45 + 0.55 * steep);
-    float3 color = rainThrough(in.position.xy, n, info, u, picture) * 1.12;
+    float3 color = rainThrough(pixelAt(in.position, info), n, info, u, picture) * 1.12;
     color *= 1 - 0.6 * smoothstep(0.62, 1.0, away) * (0.55 - 0.45 * d.y);
     color += u.tint.rgb * 0.35 * smoothstep(0.5, 0.95, away) * saturate(d.y) * 0.8;
     color += 0.85 * saturate(1 - length((d - float2(-0.34, -0.46)) * float2(1, 1.35)) * 4.2);

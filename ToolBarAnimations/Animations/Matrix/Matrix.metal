@@ -178,7 +178,7 @@ struct MatrixScreen {
 
 // The dark room behind the glyphs, with slow drifts of light.
 fragment float4 matrixBackdrop(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant MatrixScreen &u [[buffer(1)]]) {
-    float2 p = in.position.xy, q = p / info.scale;
+    float2 p = pixelAt(in.position, info), q = p / info.scale;
     float y = p.y / info.size.y;
     float3 color = mix(u.top.rgb, u.bottom.rgb, y);
     float drift = noise2(float2(q.x / 120 - info.time * 0.03, q.y / 45 + info.time * 0.05));
@@ -189,7 +189,7 @@ fragment float4 matrixBackdrop(FullOut in [[stage_in]], constant FrameInfo &info
 
 // Tube monitor: scanlines, a bright refresh band rolling down, darker edges.
 fragment float4 matrixScreen(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant MatrixScreen &u [[buffer(1)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     float line = 0.5 + 0.5 * cos(p.y / (1.5 * info.scale) * 2 * M_PI_F);
     float edge = abs(p.y / info.size.y * 2 - 1);
     float dark = u.scanlines * (0.55 * line + 0.45 * edge * edge * edge);

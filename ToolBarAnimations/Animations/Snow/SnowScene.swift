@@ -153,9 +153,13 @@ final class SnowScene: ToolbarScene {
     func step(_ dt: Float, _ input: SceneInput) {
         wind.step(dt)
         let reach = 34 * layout.scale
-        // Taking the array out of the object lets the compiler skip a safety check per flake.
-        var flakes = self.flakes
+        // Working on local copies lets the compiler skip safety checks for every flake.
+        var flakes = self.flakes, drift = self.drift
         self.flakes = []
+        self.drift = []
+        let wind = wind, width = layout.width, height = layout.height, settles = !drift.isEmpty
+        let damping = 1 - 2.2 * dt, last = Float(drift.count) - 1.01, perCell = 1 / cell
+        let above = height * (0.85 - Float(settings.depth))
         for i in flakes.indices {
             var flake = flakes[i]
             flake.phase += flake.swaySpeed * dt
@@ -164,28 +168,29 @@ final class SnowScene: ToolbarScene {
                 let away = SIMD2(flake.x, flake.y) - pointer, distance = simd_length(away)
                 if distance < reach, distance > 0.1 { flake.push += away / distance * (reach - distance) * 9 * dt }
             }
-            flake.push *= 1 - 2.2 * dt
+            flake.push *= damping
             flake.x += (wind.push(at: flake.x) * (0.4 + 0.6 * flake.depth) + cos(flake.phase) * flake.sway * flake.swaySpeed + flake.push.x) * dt
             flake.y += (flake.fall + flake.push.y) * dt
-            if flake.x > layout.width + 10 { flake.x -= layout.width + 20 } else if flake.x < -10 { flake.x += layout.width + 20 }
+            if flake.x > width + 10 { flake.x -= width + 20 } else if flake.x < -10 { flake.x += width + 20 }
 
-            let ground = drift.isEmpty ? layout.height + 10 : layout.height - surface(at: flake.x) + 2
+            // Only flakes low enough to touch the snow need its exact height.
+            var ground = height + 10
+            if settles, flake.y > above {
+                let position = max(0, min(last, flake.x * perCell)), cell = Int(position)
+                ground = height + 2 - drift[cell] - (drift[cell + 1] - drift[cell]) * (position - Float(cell))
+            }
             if flake.y > ground {
-                if !drift.isEmpty { settle(at: flake.x, amount: 0.06 + 0.16 * flake.depth) }
+                if settles { settle(&drift, at: flake.x, amount: 0.06 + 0.16 * flake.depth) }
                 flake = makeFlake(depth: flake.depth)
             }
             flakes[i] = flake
         }
+        if settles { relax(&drift, dt) }
         self.flakes = flakes
-        if !drift.isEmpty { relax(dt) }
+        self.drift = drift
     }
 
-    private func surface(at x: Float) -> Float {
-        let position = max(0, min(Float(drift.count) - 1.01, x / cell)), i = Int(position)
-        return drift[i] + (drift[i + 1] - drift[i]) * (position - Float(i))
-    }
-
-    private func settle(at x: Float, amount: Float) {
+    private func settle(_ drift: inout [Float], at x: Float, amount: Float) {
         let center = Int(x / cell)
         for offset in -2...2 where drift.indices.contains(center + offset) {
             drift[center + offset] += amount * layout.scale * (1 - 0.3 * Float(abs(offset)))
@@ -193,7 +198,8 @@ final class SnowScene: ToolbarScene {
     }
 
     /// Snow slides downhill and slowly packs back to the chosen depth.
-    private func relax(_ dt: Float) {
+    private func relax(_ drift: inout [Float], _ dt: Float) {
+        let shape = shape
         for i in 1..<drift.count - 1 {
             drift[i] += ((drift[i - 1] + drift[i + 1]) / 2 - drift[i]) * 0.5 * dt + (shape[i] - drift[i]) * 0.06 * dt
         }

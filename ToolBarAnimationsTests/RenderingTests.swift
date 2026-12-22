@@ -59,10 +59,10 @@ final class RenderingTests: XCTestCase {
             let now = 100 + Double(tick) / 15 + (tick % 2 == 0 ? 0.002 : -0.002)
             GPU.shared.batch { player.update(in: $0, now: now, horizon: now + 1 / 15 + 0.033, fps: 120, input: SceneInput()) }
         }
-        let clips = player.layer.animationKeys()!.compactMap { player.layer.animation(forKey: $0) as? CAKeyframeAnimation }.sorted { $0.beginTime < $1.beginTime }
+        let clips = player.layer.animationKeys()!.compactMap { player.layer.animation(forKey: $0) as? CAAnimationGroup }.sorted { $0.beginTime < $1.beginTime }
         XCTAssertEqual(clips.count, 3)
         for (a, b) in zip(clips, clips.dropFirst()) { XCTAssertEqual(a.beginTime + a.duration, b.beginTime, accuracy: 1e-6) }
-        let lastTwo = clips.suffix(2).flatMap { $0.values! as [AnyObject] }
+        let lastTwo = clips.suffix(2).flatMap { ($0.animations![0] as! CAKeyframeAnimation).values! as [AnyObject] }
         XCTAssertEqual(Set(lastTwo.map(ObjectIdentifier.init)).count, lastTwo.count, "A picture must not be redrawn while it is on screen")
     }
 

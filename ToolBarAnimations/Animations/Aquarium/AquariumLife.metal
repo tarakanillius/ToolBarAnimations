@@ -64,7 +64,7 @@ fragment float4 aquariumFishFragment(AquariumFishOut in [[stage_in]], constant F
     float4 color = sheet.sample(smooth, in.uv, in.kind);
     if (color.a < 0.004) { return 0; }
     if (u.isShadow > 0) { return float4(0, 0, 0, color.a * 0.32); }
-    float2 p = in.position.xy / info.size.y;
+    float2 p = pixelAt(in.position, info) / info.size.y;
     // Light from the surface plays over the backs.
     float net = 1 - abs(noise2(p * 7 + u.clock * 0.35) - noise2(p * 7.7 - u.clock * 0.3)) * 2.4;
     float back = u.isPond > 0 ? 0.5 : saturate(1.15 - in.uv.y * 1.5);

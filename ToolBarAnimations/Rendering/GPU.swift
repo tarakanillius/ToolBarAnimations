@@ -83,18 +83,39 @@ final class Batch {
         self.scratch = scratch
     }
 
+    /// Paints one picture, which may hold several frames below each other. Starting a pass costs
+    /// more than most scenes do, so sharing one saves a good part of the work.
+    func paint(_ texture: MTLTexture, _ content: (Pass) -> Void) {
+        let description = MTLRenderPassDescriptor()
+        description.colorAttachments[0].texture = texture
+        description.colorAttachments[0].loadAction = .clear
+        description.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+        description.colorAttachments[0].storeAction = .store
+        guard let encoder = commands.makeRenderCommandEncoder(descriptor: description) else { return }
+        content(Pass(encoder: encoder, scratch: scratch))
+        encoder.endEncoding()
+    }
+
     func draw(into texture: MTLTexture, info: FrameInfo, _ content: (Frame) -> Void) {
-        let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = texture
-        pass.colorAttachments[0].loadAction = .clear
-        pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
-        pass.colorAttachments[0].storeAction = .store
-        guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
+        paint(texture) { $0.draw(row: 0, info: info, content) }
+    }
+}
+
+/// Draws frames into the rows of one picture.
+@MainActor
+struct Pass {
+    fileprivate let encoder: MTLRenderCommandEncoder
+    fileprivate let scratch: Scratch
+
+    func draw(row: Int, info: FrameInfo, _ content: (Frame) -> Void) {
+        let width = Int(info.size.x), height = Int(info.size.y)
         var info = info
+        info.top = Float(row * height)
+        encoder.setViewport(MTLViewport(originX: 0, originY: Double(row * height), width: Double(width), height: Double(height), znear: 0, zfar: 1))
+        encoder.setScissorRect(MTLScissorRect(x: 0, y: row * height, width: width, height: height))
         encoder.setVertexBytes(&info, length: MemoryLayout<FrameInfo>.stride, index: 0)
         encoder.setFragmentBytes(&info, length: MemoryLayout<FrameInfo>.stride, index: 0)
         content(Frame(encoder: encoder, scratch: scratch))
-        encoder.endEncoding()
     }
 }
 

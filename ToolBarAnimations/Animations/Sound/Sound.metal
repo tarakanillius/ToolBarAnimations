@@ -40,7 +40,7 @@ static float4 stroke(float distance, float slope, float4 color, float width, con
 
 fragment float4 soundFragment(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                               constant SoundUniforms &u [[buffer(1)]], const device float *data [[buffer(2)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     float t = p.x / info.size.x, dt = 1 / info.size.x, middle = info.size.y / 2, ground = middle + u.reach / 2;
     float end = ends(p.x, info, u.taper);
     float4 gradient = mix(u.colors[0], u.colors[2], t), result = 0;

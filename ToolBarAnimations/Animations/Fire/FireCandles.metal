@@ -112,7 +112,7 @@ fragment float4 fireCandleFragment(FireCandleOut in [[stage_in]], constant Frame
 // The table the candles stand on: dark wood with their light and soft reflections on it.
 fragment float4 fireTable(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant FireUniforms &u [[buffer(1)]],
                           texture2d<float> noise [[texture(0)]]) {
-    float2 p = in.position.xy, q = p / info.scale;
+    float2 p = pixelAt(in.position, info), q = p / info.scale;
     if (q.y < u.bed || fireHidden(p.x, info)) { return 0; }
     float t = (q.y - u.bed) / max(info.size.y / info.scale - u.bed, 0.5);
     float grain = fireNoise(noise, float2(q.x / 40, q.y * 1.1)).z * 0.7 + 0.4 * fireNoise(noise, float2(q.x / 9, q.y * 2.3)).x;

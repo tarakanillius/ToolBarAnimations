@@ -222,15 +222,15 @@ static float3 catPaint(float2 pixel, constant FrameInfo &info, constant CatSetti
 // Painted once, so there is time for four samples per pixel.
 fragment float4 catScenery(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant CatSetting &u [[buffer(1)]]) {
     float3 color = 0;
-    for (int k = 0; k < 4; k++) { color += catPaint(in.position.xy + float2(k & 1, k >> 1) * 0.5 - 0.25, info, u); }
-    return dithered(float4(color / 4, 1), in.position.xy);
+    for (int k = 0; k < 4; k++) { color += catPaint(pixelAt(in.position, info) + float2(k & 1, k >> 1) * 0.5 - 0.25, info, u); }
+    return dithered(float4(color / 4, 1), pixelAt(in.position, info));
 }
 
 // What changes: twinkling stars and windows, floating dust, rain on the glass.
 fragment float4 catAir(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant CatSetting &u [[buffer(1)]], texture2d<float> scenery [[texture(0)]]) {
     constexpr sampler smooth(filter::linear, coord::pixel);
     float unit = info.size.y / 39;
-    float2 at = in.position.xy, q = float2(at.x, info.size.y - at.y) / unit;
+    float2 at = pixelAt(in.position, info), q = float2(at.x, info.size.y - at.y) / unit;
     if (q.y < u.ground) { return scenery.sample(smooth, at); }
     if (u.kind == 3 && u.life > 0) {
         // Drops run down the pane and bend the light behind them.

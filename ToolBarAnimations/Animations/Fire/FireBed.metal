@@ -109,7 +109,7 @@ fragment float4 fireBedBake(FullOut in [[stage_in]], constant FrameInfo &info [[
     float4 sum = 0;
     float bottom = info.size.y / info.scale;
     for (int i = 0; i < 9; i++) {
-        float2 q = (in.position.xy + (float2(i % 3, i / 3) - 1) / 3) / info.scale;
+        float2 q = (pixelAt(in.position, info) + (float2(i % 3, i / 3) - 1) / 3) / info.scale;
         sum += bed.fuel < 0.5 ? fireBedLogs(q, bed, bottom) : fireBedCoals(q, bed, bottom);
     }
     return sum / 9;
@@ -117,7 +117,7 @@ fragment float4 fireBedBake(FullOut in [[stage_in]], constant FrameInfo &info [[
 
 fragment float4 fireBed(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant FireUniforms &u [[buffer(1)]],
                         texture2d<float> noise [[texture(0)]], texture2d<float> bed [[texture(1)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     if (fireHidden(p.x, info)) { return 0; }
     float4 baked = bed.read(uint2(p));
     if (baked.a <= 0) { return 0; }
@@ -145,7 +145,7 @@ fragment float4 fireBed(FullOut in [[stage_in]], constant FrameInfo &info [[buff
 fragment float4 fireBackdropBake(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant FireBed &bed [[buffer(1)]]) {
     float4 sum = 0;
     for (int i = 0; i < 4; i++) {
-        float2 q = (in.position.xy + float2(i % 2, i / 2) * 0.5 - 0.25) / info.scale;
+        float2 q = (pixelAt(in.position, info) + float2(i % 2, i / 2) * 0.5 - 0.25) / info.scale;
         float4 color = 0;
         for (int row = 0; row < 3; row++) {
             float gap = row == 0 ? 8.5 : row == 1 ? 21 : 62, wide = row == 0 ? 1.0 : row == 1 ? 2.1 : 4.4;
@@ -178,7 +178,7 @@ fragment float4 fireBackdropBake(FullOut in [[stage_in]], constant FrameInfo &in
 
 fragment float4 fireBackdrop(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant FireUniforms &u [[buffer(1)]],
                              texture2d<float> noise [[texture(0)]], texture2d<float> trees [[texture(1)]]) {
-    float2 p = in.position.xy, q = p / info.scale;
+    float2 p = pixelAt(in.position, info), q = p / info.scale;
     if (fireHidden(p.x, info)) { return 0; }
     float high = u.bed - q.y, light = fireLight(q.x, fireVigor(q.x, u), u) * (u.fuel == 1 && u.height <= 0 ? 0.55 : 1);
     float haze = fireNoise(noise, float2(q.x / 60 + u.time * 0.01, q.y / 30)).y;

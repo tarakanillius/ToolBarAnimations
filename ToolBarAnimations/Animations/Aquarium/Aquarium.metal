@@ -29,7 +29,7 @@ static float aquariumRidge(float x, float seed, float scale) {
 
 // Water, light from the surface, rocks in the distance and the sea floor.
 fragment float4 aquariumBack(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant AquariumUniforms &u [[buffer(1)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     if (p.x > info.notch.x + 24 && p.x < info.notch.y - 24) { return 0; }
     float h = info.size.y, t = u.clock;
     float2 q = p / h;
@@ -91,7 +91,7 @@ fragment float4 aquariumBack(FullOut in [[stage_in]], constant FrameInfo &info [
 
 // A pond from above: pebbles under clear dark water.
 fragment float4 aquariumPond(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant AquariumUniforms &u [[buffer(1)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     if (p.x > info.notch.x + 24 && p.x < info.notch.y - 24) { return 0; }
     float2 q = p / info.size.y;
     float wobble = 0.012 * sin(q.y * 11 + u.clock * 0.9) + 0.01 * sin(q.x * 9 - u.clock * 0.7);
@@ -112,7 +112,7 @@ fragment float4 aquariumPond(FullOut in [[stage_in]], constant FrameInfo &info [
 // The pond's surface: sky light sliding over it, and rings where something touches it.
 fragment float4 aquariumSurface(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant AquariumUniforms &u [[buffer(1)]],
                                 const device float *rings [[buffer(2)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     if (p.x > info.notch.x + 24 && p.x < info.notch.y - 24) { return 0; }
     float2 q = p / info.size.y;
     float sheen = noise2(float2(q.x * 0.8 + q.y * 0.5 - u.clock * 0.02, q.y * 1.6 + u.clock * 0.03));

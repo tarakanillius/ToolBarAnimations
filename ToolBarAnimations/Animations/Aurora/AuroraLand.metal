@@ -114,7 +114,7 @@ fragment float4 auroraLandBake(FullOut in [[stage_in]], constant FrameInfo &info
     float unit = info.scale;
     float4 sum = 0;
     for (int i = 0; i < 6; i++) {
-        float2 p = in.position.xy + float2((i % 2) * 0.5 - 0.25, (i / 2) / 3.0 - 0.333);
+        float2 p = pixelAt(in.position, info) + float2((i % 2) * 0.5 - 0.25, (i / 2) / 3.0 - 0.333);
         float4 color = land.peaks > 0 ? auroraLandPeaks(p, unit, land) : 0;
         float2 q = float2(p.x, p.y - land.horizon) / unit;
         float ground = auroraGround(q.x, land.water > 0);
@@ -164,7 +164,7 @@ static float3 auroraLandLamps(float2 q, float width, constant AuroraUniforms &u)
 
 fragment float4 auroraGroundFragment(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                                      constant AuroraUniforms &u [[buffer(1)]], texture2d<float> land [[texture(0)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     if (auroraHidden(p.x, info) || p.y < u.horizon - 40 * info.scale) { return 0; }
     constexpr sampler smooth(filter::linear, address::clamp_to_edge);
     float2 q = float2(p.x, p.y - u.horizon) / info.scale;

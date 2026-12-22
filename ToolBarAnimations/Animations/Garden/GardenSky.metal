@@ -112,15 +112,15 @@ static float3 gardenPaint(float2 pixel, constant FrameInfo &info, constant Garde
 // Painted once, so there is time for four samples per pixel.
 fragment float4 gardenScenery(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant GardenSky &u [[buffer(1)]]) {
     float3 color = 0;
-    for (int k = 0; k < 4; k++) { color += gardenPaint(in.position.xy + float2(k & 1, k >> 1) * 0.5 - 0.25, info, u); }
-    return dithered(float4(color / 4, 1), in.position.xy);
+    for (int k = 0; k < 4; k++) { color += gardenPaint(pixelAt(in.position, info) + float2(k & 1, k >> 1) * 0.5 - 0.25, info, u); }
+    return dithered(float4(color / 4, 1), pixelAt(in.position, info));
 }
 
 fragment float4 gardenSky(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant GardenSky &u [[buffer(1)]],
                           texture2d<float> scenery [[texture(0)]]) {
-    float3 color = scenery.read(uint2(in.position.xy)).rgb;
+    float3 color = scenery.read(uint2(pixelAt(in.position, info))).rgb;
     float unit = info.size.y / 39;
-    float2 q = float2(in.position.x, info.size.y - in.position.y) / unit;
+    float2 q = float2(in.position.x, info.size.y - pixelAt(in.position, info).y) / unit;
     float y = q.y / 39;
     // The lawn covers the rest.
     if (y < 0.14) { return float4(color, 1); }

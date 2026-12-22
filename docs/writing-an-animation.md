@@ -30,6 +30,7 @@ Everything is painted by the GPU. A `Frame` offers four tools, and later calls c
 `Rendering/Common.h` has the shared shader helpers: hashes, noise, `windAt`, `cover`, `over`, `dithered`.
 
 - Positions are pixels, y points down, and a point is `layout.scale` pixels.
+- In a fragment shader, get the pixel with `pixelAt(in.position, info)`, never from `in.position` directly: several frames share one picture. A test checks this.
 - Colors are premultiplied. With alpha 0 a color adds light.
 - Swift structs that go to a shader must match the Metal struct. Order the largest members first (`SIMD4`, `SIMD2`, `Float`).
 - Shader and struct names share one namespace, so start them with the name of the scene.

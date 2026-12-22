@@ -6,7 +6,7 @@
 
 ![The menu bar as a meadow, an ocean, a city, a reef, northern lights and a cat on a fence](docs/images/header.webp)
 
-16 animations · more than 100 themes · 120 frames a second · about 3% of one CPU core
+16 animations · more than 100 themes · 120 frames a second · about 1% of one CPU core
 
 </div>
 
@@ -60,18 +60,19 @@ Drag `ToolBarAnimations.app` into Applications and open it. Or open the project 
 
 Only **Sound** needs a permission: macOS asks before an app may listen to what your Mac plays. The sound is analyzed in memory and never stored or sent anywhere. The app makes no network connections.
 
-## How 120 fps fits into 3%
+## How 120 fps fits into 1%
 
 The obvious way to animate at 120 fps is to wake up 120 times a second. The first version did that, and spent more time waking up than drawing.
 
-This one works like a film projector. **The app wakes 15 times a second, the GPU paints the next handful of frames, and the app goes back to sleep.** The window server then plays those frames at full speed on its own.
+This one works like a film projector. **The app wakes 5 times a second, the GPU paints the next couple of dozen frames, and the app goes back to sleep.** The window server then plays those frames at full speed on its own. When the pointer comes near, the app wakes 15 times a second so the scene can react quickly. Sound needs 30 to stay with the music.
 
-<p align="center"><img src="docs/images/diagram-frames.webp" alt="The app wakes 15 times a second, prepares about eight frames and sleeps while the window server plays them"></p>
+<p align="center"><img src="docs/images/diagram-frames.webp" alt="The app wakes 5 times a second, prepares about 24 frames and sleeps while the window server plays them"></p>
 
-Three things make this cheap on Apple silicon:
+Four things make this cheap on Apple silicon:
 
 - **Nothing is copied.** The GPU paints into memory that the window server shows directly.
 - **The CPU never touches a pixel.** It moves a few hundred things and describes them. Blades of grass, raindrops and stars move entirely inside shaders.
+- **Frames share a picture.** Four of them sit below each other like a strip of film, because starting a new picture costs more than drawing many of the scenes.
 - **What stands still is painted once.** Mountains, trees and skylines are baked into a texture when the scene starts.
 
 ### What it costs
@@ -80,12 +81,12 @@ Measured in a real menu bar (2056 × 39 points, 120 Hz) on a MacBook Pro with M1
 
 | Scene | CPU, share of one core | Memory |
 | --- | --- | --- |
-| Ocean | 2.4% | 45–51 MB |
-| Cat | 3.0% | 48 MB |
-| Garden | 3.4% | 45–51 MB |
-| Snow, Sound | 3.8% | 45–51 MB |
+| Aurora, Matrix, Space, Rain, Fire, Ocean | 0.8–0.9% | 46–50 MB |
+| Lava, Cat, Garden, City, Fireworks | 1.0–1.1% | 45–50 MB, City 78 MB |
+| Fireflies, Leaves, Aquarium, Snow | 1.2–1.5% | 46–51 MB |
+| Sound | 3.1% | 45 MB |
 
-Two honest footnotes. An open panel plays every visible card and needs about 9%. And any window that changes 120 times a second makes macOS itself work: the window server takes roughly 20% of a core more, whichever app does it. If that matters more to you than smoothness, choose 60 or 30 fps in Settings. Low Power Mode does it for you, and the animation can pause on battery.
+Two honest footnotes. An open panel plays every visible card and needs about 5%. And any window that changes 120 times a second makes macOS itself work: the window server takes roughly 20% of a core more, whichever app does it. If that matters more to you than smoothness, choose 60 or 30 fps in Settings. Low Power Mode does it for you, and the animation can pause on battery.
 
 ## Inside
 

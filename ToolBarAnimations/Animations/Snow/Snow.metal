@@ -11,7 +11,7 @@ struct GroundUniforms {
 // Settled snow: a soft surface with light on the crest, blue shade below and slow glints.
 fragment float4 snowGround(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                            constant GroundUniforms &u [[buffer(1)]], const device float *heights [[buffer(2)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     float position = clamp(p.x / u.cell, 0.0, float(u.count) - 1.01);
     int i = int(position);
     float f = position - i, smoothed = f * f * (3 - 2 * f);
@@ -102,7 +102,7 @@ static float4 snowCabin(float2 p, float s, float time, constant SnowLandscape &u
 // Winter forest behind the falling snow: two rows of hills with trees, and a cabin or two.
 fragment float4 snowLandscape(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                               constant SnowLandscape &u [[buffer(1)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     float s = info.size.y / 78 * 2, floorY = info.size.y - u.base;
     float farHill = floorY - (5 + 11 * noise1(p.x / (150 * s)) + 3 * noise1(p.x / (38 * s) + 40)) * s;
     float nearHill = floorY - (1 + 6 * noise1(p.x / (90 * s) + 90)) * s;

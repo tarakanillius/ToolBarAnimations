@@ -231,7 +231,7 @@ static float3 cityScape(texture2d_array<float> sheet, float2 p, float mist, cons
 
 fragment float4 cityFrame(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant CityUniforms &u [[buffer(1)]],
                           texture2d_array<float> sheet [[texture(0)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     // Nobody sees what is behind the camera housing.
     if (p.x > info.notch.x + 2 && p.x < info.notch.y - 2) { return 0; }
     float mist = cityMist(p, info, u);

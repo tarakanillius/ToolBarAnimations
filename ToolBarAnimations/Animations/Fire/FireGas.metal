@@ -13,7 +13,7 @@ static float fireGasPower(float index, constant FireUniforms &u) {
 
 fragment float4 fireGas(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                         constant FireUniforms &u [[buffer(1)]], texture2d<float> noise [[texture(0)]]) {
-    float2 p = in.position.xy, q = p / info.scale;
+    float2 p = pixelAt(in.position, info), q = p / info.scale;
     if (fireHidden(p.x, info)) { return 0; }
     float index = floor(q.x / fireGasStep), power = fireGasPower(index, u);
     float2 d = q - float2(fireGasMiddle(index), u.bed);

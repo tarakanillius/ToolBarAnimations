@@ -165,8 +165,8 @@ static float3 leavesPaint(float2 pixel, constant FrameInfo &info, constant Leave
 // Painted once, so there is time for four samples per pixel.
 fragment float4 leavesScenery(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]], constant LeavesSky &u [[buffer(1)]]) {
     float3 color = 0;
-    for (int k = 0; k < 4; k++) { color += leavesPaint(in.position.xy + float2(k & 1, k >> 1) * 0.5 - 0.25, info, u); }
-    return dithered(float4(color / 4, 1), in.position.xy);
+    for (int k = 0; k < 4; k++) { color += leavesPaint(pixelAt(in.position, info) + float2(k & 1, k >> 1) * 0.5 - 0.25, info, u); }
+    return dithered(float4(color / 4, 1), pixelAt(in.position, info));
 }
 
 // MARK: Air, painted every frame
@@ -175,7 +175,7 @@ fragment float4 leavesSky(FullOut in [[stage_in]], constant FrameInfo &info [[bu
                           texture2d<float> scenery [[texture(0)]]) {
     constexpr sampler smooth(filter::linear, coord::pixel);
     float unit = info.size.y / 39;
-    float2 q = float2(in.position.x, info.size.y - in.position.y) / unit, at = in.position.xy;
+    float2 q = float2(in.position.x, info.size.y - pixelAt(in.position, info).y) / unit, at = pixelAt(in.position, info);
     float y = q.y / 39;
     float glint = 0;
     if (u.kind == 2 && q.y < 9.2) {

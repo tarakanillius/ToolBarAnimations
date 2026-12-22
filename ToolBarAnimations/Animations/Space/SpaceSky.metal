@@ -37,7 +37,7 @@ static float3 spaceSkyDust(float2 p, float cell, float chance, float size) {
 // The picture is wrapped around a cylinder, so it can scroll forever without a seam.
 fragment float4 spaceBackdrop(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                               constant SpaceBackdrop &u [[buffer(1)]]) {
-    float2 p = in.position.xy / info.scale;
+    float2 p = pixelAt(in.position, info) / info.scale;
     float around = p.x / (info.size.x / info.scale) * 2 * M_PI_F;
     float radius = info.size.x / info.scale / (2 * M_PI_F) / 34;
     float2 out = float2(cos(around), sin(around));
@@ -71,7 +71,7 @@ fragment float4 spaceBackdrop(FullOut in [[stage_in]], constant FrameInfo &info 
     color += spaceSkyDust(p + 71, 8.7, 0.62 * u.stars, 0.46) * 0.9 * behind;
     color += spaceSkyGalaxies(p, float2(17, 13), u.galaxies, 2.4) * behind * 0.9;
     color += spaceSkyGalaxies(p, float2(74, max(39.0, info.size.y / info.scale)), u.galaxies, 11) * behind * 1.7;
-    color = min(color, 1.0) + (hash21(in.position.xy) - 0.5) / 200;
+    color = min(color, 1.0) + (hash21(pixelAt(in.position, info)) - 0.5) / 200;
     return float4(color, 1);
 }
 
@@ -133,7 +133,7 @@ static float3 spaceHoleLight(float2 q, constant SpaceUniforms &u, thread float2 
 
 fragment float4 spaceSky(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                          constant SpaceUniforms &u [[buffer(1)]], texture2d<float> backdrop [[texture(0)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     if (spaceHidden(p.x, info)) { return 0; }
     constexpr sampler wrap(filter::linear, s_address::repeat, t_address::mirrored_repeat);
     float2 scroll = float2(u.drift * 0.22 * info.scale, 0) + u.shift * 0.25;

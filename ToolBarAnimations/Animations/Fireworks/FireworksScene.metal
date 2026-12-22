@@ -34,7 +34,7 @@ static float3 fireworksLampLight(float2 q, constant FireworksUniforms &u, const 
 
 fragment float4 fireworksSky(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                              constant FireworksUniforms &u [[buffer(1)]], const device FireworksLamp *lamps [[buffer(2)]]) {
-    float2 p = in.position.xy;
+    float2 p = pixelAt(in.position, info);
     if (p.x > info.notch.x + 1 && p.x < info.notch.y - 1) { return 0; }
     float2 q = p / info.scale;
     bool wet = u.water > 0 && q.y > u.horizon;
@@ -69,8 +69,8 @@ fragment float4 fireworksSky(FullOut in [[stage_in]], constant FrameInfo &info [
 // MARK: Smoke
 
 // Cloud pattern, painted once; sampling it is much cheaper than noise.
-fragment float4 fireworksClouds(FullOut in [[stage_in]]) {
-    return float4(float3(fbm(in.position.xy / 13.8, 5)), 1);
+fragment float4 fireworksClouds(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]]) {
+    return float4(float3(fbm(pixelAt(in.position, info) / 13.8, 5)), 1);
 }
 
 // Must match FireworksScene.Puff.
@@ -103,9 +103,9 @@ vertex FireworksPuffOut fireworksPuffVertex(uint id [[vertex_id]], uint instance
 }
 
 // Smoke hangs where a shell opened, drifts away and catches the light of the next ones.
-fragment float4 fireworksPuffFragment(FireworksPuffOut in [[stage_in]], texture2d<float> clouds [[texture(0)]]) {
+fragment float4 fireworksPuffFragment(FireworksPuffOut in [[stage_in]], texture2d<float> clouds [[texture(0)]], constant FrameInfo &info [[buffer(0)]]) {
     float r = dot(in.local, in.local);
-    if (r > 1 || in.position.y > in.floor) { return 0; }
+    if (r > 1 || pixelAt(in.position, info).y > in.floor) { return 0; }
     constexpr sampler wrap(filter::linear, address::mirrored_repeat);
     float bend = clouds.sample(wrap, in.cloud * 1.4 + 0.37).r;
     float cloud = clouds.sample(wrap, in.cloud + 0.05 * bend).r;
@@ -225,7 +225,7 @@ fragment float4 fireworksSkylineBake(FullOut in [[stage_in]], constant FrameInfo
                                      constant FireworksSkyline &s [[buffer(1)]]) {
     float4 sum = 0;
     for (int i = 0; i < 9; i++) {
-        float2 q = (in.position.xy + (float2(i % 3, i / 3) - 1) / 3) / info.scale;
+        float2 q = (pixelAt(in.position, info) + (float2(i % 3, i / 3) - 1) / 3) / info.scale;
         float4 color;
         if (s.kind > 0.5) {
             color = fireworksCityHills(q, s);
@@ -264,7 +264,7 @@ static float4 fireworksCityColor(float4 baked, float2 q, constant FireworksUnifo
 fragment float4 fireworksLand(FullOut in [[stage_in]], constant FrameInfo &info [[buffer(0)]],
                               constant FireworksUniforms &u [[buffer(1)]], const device FireworksLamp *lamps [[buffer(2)]],
                               texture2d<float> land [[texture(0)]]) {
-    float2 p = in.position.xy, q = p / info.scale;
+    float2 p = pixelAt(in.position, info), q = p / info.scale;
     if (p.x > info.notch.x + 1 && p.x < info.notch.y - 1) { return 0; }
     constexpr sampler smooth(filter::linear, address::clamp_to_edge);
     if (u.water > 0 && q.y > u.horizon) {
