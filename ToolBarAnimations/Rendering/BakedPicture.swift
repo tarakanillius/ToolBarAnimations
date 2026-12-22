@@ -14,7 +14,19 @@ final class BakedPicture {
         descriptor.storageMode = .private
         texture = GPU.shared.device.makeTexture(descriptor: descriptor)!
         let info = FrameInfo(size: SIMD2(width, height), pointer: SIMD2(repeating: -1e5), notch: .zero, scale: scale, time: 0)
+        // Later batches wait for this one by themselves.
         GPU.shared.batch { $0.draw(into: texture, info: info, draw) }
+    }
+
+    /// Scenery for the whole bar, painted by one shader.
+    convenience init<Uniforms>(_ fragment: String, _ uniforms: Uniforms, layout: Layout) {
+        self.init(width: layout.width, height: layout.height, scale: layout.scale) { $0.shader(fragment, uniforms) }
+    }
+
+    /// Runs a shader that finds the picture in texture 0 and adds what is alive.
+    func draw<Uniforms>(in frame: Frame, with fragment: String, _ uniforms: Uniforms) {
+        frame.bind(self)
+        frame.shader(fragment, uniforms)
     }
 }
 
