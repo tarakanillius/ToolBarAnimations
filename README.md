@@ -60,7 +60,7 @@ Drag `ToolBarAnimations.app` into Applications and open it. Or open the project 
 
 Only **Sound** needs a permission: macOS asks before an app may listen to what your Mac plays. The sound is analyzed in memory and never stored or sent anywhere. The app makes no network connections.
 
-## How 120 fps fits into 1%
+## How 120 fps takes only 1% of a CPU core
 
 The obvious way to animate at 120 fps is to wake up 120 times a second. The first version did that, and spent more time waking up than drawing.
 
