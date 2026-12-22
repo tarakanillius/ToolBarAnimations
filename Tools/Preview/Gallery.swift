@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 /// Makes the pictures in the README: one image per animation, and frames for the moving header.
 @MainActor
 enum Gallery {
-    private static let header = ["garden", "ocean", "city", "aquarium", "aurora", "train"]
+    private static let header = ["garden", "ocean", "city", "aquarium", "aurora", "cat"]
     private static let gap = 10
 
     static func write(to directory: URL, frames: URL) {

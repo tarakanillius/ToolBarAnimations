@@ -17,7 +17,6 @@ enum Catalog {
         SceneKind(LavaScene.self),
         SceneKind(MatrixScene.self),
         SceneKind(CityScene.self),
-        SceneKind(TrainScene.self),
         SceneKind(CatScene.self),
         SceneKind(SoundScene.self),
     ]
