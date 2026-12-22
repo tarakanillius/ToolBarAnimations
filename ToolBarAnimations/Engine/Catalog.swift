@@ -1,0 +1,11 @@
+/// Every animation in the app, in the order the panel shows them.
+/// To add one, write a `ToolbarScene` and list it here.
+@MainActor
+enum Catalog {
+    static let all: [SceneKind] = [
+        SceneKind(SoundScene.self),
+        SceneKind(SnowScene.self),
+    ]
+
+    static func kind(_ id: String) -> SceneKind { all.first { $0.id == id } ?? all[0] }
+}
