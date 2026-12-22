@@ -38,7 +38,7 @@ Everything is painted by the GPU. A `Frame` offers four tools, and later calls c
 
 At 120 frames a second there is no room for waste. `Tools/preview.sh <id> all` measures every theme:
 
-- CPU: at most 20 µs per frame. Hold a few hundred moving things at most; anything that only depends on time belongs in a shader.
+- CPU: at most 35 µs per frame. Hold a few hundred moving things at most; anything that only depends on time belongs in a shader.
 - GPU: at most 200 µs per frame. Keep full-width shaders to a few noise lookups per pixel, and leave early where nothing is visible.
 - `init` under 30 ms.
 

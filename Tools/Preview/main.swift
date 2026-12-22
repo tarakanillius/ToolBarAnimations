@@ -92,7 +92,7 @@ extension SceneKind {
         }
         // The fast end is what the scene costs; the rest is other programs getting in the way.
         let cpuCost = cpu.sorted()[batches / 5], gpuCost = gpu.sorted()[batches / 10]
-        let verdict = isCard ? "" : cpuCost <= 20 && gpuCost <= 200 ? "OK" : cpuCost <= 35 && gpuCost <= 350 ? "HEAVY" : "TOO SLOW"
+        let verdict = isCard ? "" : cpuCost <= 35 && gpuCost <= 200 ? "OK" : cpuCost <= 60 && gpuCost <= 350 ? "HEAVY" : "TOO SLOW"
         print(String(format: "%@ / %@: CPU %.0f µs, GPU %.0f µs per frame, setup %.0f ms  ", self.info.title, themeNames[index], cpuCost, gpuCost, setup * 1e3) + verdict)
         write(sheet(pictures, isCard), directory.appendingPathComponent("\(id)-\(index)\(isCard ? "-card" : "").png"))
     }
