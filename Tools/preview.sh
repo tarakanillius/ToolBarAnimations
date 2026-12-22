@@ -16,7 +16,7 @@ mkdir -p $work
   xcrun metal -std=metal3.1 -c $file -o $work/${${file:t}%.metal}.air &
 done; wait) &
 swiftc -O -wmo -swift-version 6 -module-name Preview -o $work/preview \
-  $root/Tools/Preview/main.swift $app/{Engine,Rendering,Audio,Settings,UI,Animations}/**/*.swift
+  $root/Tools/Preview/*.swift $app/{Engine,Rendering,Audio,Settings,UI,Animations}/**/*.swift
 wait
 xcrun metallib $work/*.air -o $work/default.metallib
 $work/preview $out "$@"

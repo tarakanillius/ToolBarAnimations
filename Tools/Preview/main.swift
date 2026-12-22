@@ -13,6 +13,10 @@ func run() {
         return
     }
     let output = URL(fileURLWithPath: arguments[0]), isCard = arguments.contains("card")
+    if arguments[1] == "gallery" {
+        Gallery.write(to: output, frames: output.appendingPathComponent(".frames"))
+        return
+    }
     let kinds = arguments[1] == "all" ? Catalog.all : Catalog.all.filter { $0.id == arguments[1] }
     if kinds.isEmpty { print("unknown scene; choose from:", Catalog.all.map(\.id).joined(separator: " ")) }
     for kind in kinds { kind.preview(arguments.dropFirst(2).first ?? "0", isCard, output) }
