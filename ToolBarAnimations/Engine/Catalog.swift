@@ -5,6 +5,7 @@ enum Catalog {
     static let all: [SceneKind] = [
         SceneKind(SoundScene.self),
         SceneKind(SnowScene.self),
+        SceneKind(AuroraScene.self),
     ]
 
     static func kind(_ id: String) -> SceneKind { all.first { $0.id == id } ?? all[0] }
